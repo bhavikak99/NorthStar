@@ -192,7 +192,7 @@ async def llm_fill(text: str, facts: dict) -> dict:
         "Extract from this traveller message a JSON object with keys airline (name), flight, from, to (IATA where the "
         "delayed flight landed), final_destination, landed (HH:MM), connection_departs (HH:MM), problem, "
         f"international (bool). Use null when unknown. Message: {text}",
-        "You extract flight details.", json_mode=True, fallback={}) or {}
+        "You extract flight details.", json_mode=True, fallback={}, prefer="runware") or {}
     for k, v in extra.items():
         if v not in (None, "", "null") and not facts.get(k):
             facts[k] = v
