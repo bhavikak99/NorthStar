@@ -30,6 +30,11 @@ TIMEOUT = float(os.getenv("LLM_TIMEOUT", "20"))
 AISA_BASE_URL = os.getenv("AISA_BASE_URL", "https://api.aisa.one/v1")
 AISA_MODEL = os.getenv("AISA_MODEL", "gpt-4.1-mini")
 
+# Rudolph's own brain: Runware (sponsor, https://runware.ai), OpenAI-compatible chat API.
+# Docs: https://runware.ai/docs/tools/compatible-apis
+RUNWARE_BASE_URL = os.getenv("RUNWARE_BASE_URL", "https://api.runware.ai/v1")
+RUNWARE_MODEL = os.getenv("RUNWARE_MODEL", "google:gemini@3.1-flash-lite")
+
 _clients: dict = {}
 
 
@@ -44,9 +49,13 @@ def _client_for(name: str, key_env: str, base_url: str):
     return _clients[name]
 
 
-def _providers():
-    """(label, client, model) in the order we try them: ASI:One first, AIsa as backup."""
+def _providers(prefer: str = ""):
+    """(label, client, model) in the order we try them: ASI:One first, AIsa as backup.
+    prefer="runware" puts Runware first (Rudolph uses it), with the others as backups."""
     out = []
+    runware = _client_for("runware", "RUNWARE_API_KEY", RUNWARE_BASE_URL) if prefer == "runware" else None
+    if runware:
+        out.append(("Runware", runware, RUNWARE_MODEL))
     asi = _client_for("asi1", "ASI1_API_KEY", BASE_URL)
     if asi:
         out.append(("ASI:One", asi, MODEL))
@@ -57,7 +66,7 @@ def _providers():
 
 
 def llm_available() -> bool:
-    return bool(os.getenv("ASI1_API_KEY") or os.getenv("AISA_API_KEY"))
+    return bool(os.getenv("ASI1_API_KEY") or os.getenv("AISA_API_KEY") or os.getenv("RUNWARE_API_KEY"))
 
 
 def _extract_json(text: str):
@@ -76,12 +85,12 @@ def _extract_json(text: str):
     return None
 
 
-async def ask(prompt: str, system: str = "", json_mode: bool = False, fallback=None):
+async def ask(prompt: str, system: str = "", json_mode: bool = False, fallback=None, prefer: str = ""):
     """Ask the LLM. Returns a string (or a dict when json_mode=True).
 
     On any failure returns `fallback`.
     """
-    providers = _providers()
+    providers = _providers(prefer)
     if not providers:
         return fallback
     messages = []
@@ -98,6 +107,8 @@ async def ask(prompt: str, system: str = "", json_mode: bool = False, fallback=N
                 timeout=TIMEOUT,
             )
             text = resp.choices[0].message.content or ""
+            if os.getenv("LLM_LOG"):
+                print(f"[llm] answered by {label}")
             break
         except Exception as exc:  # network down, bad key, timeout... try the next provider
             print(f"[llm] {label} call failed: {exc!r}")
