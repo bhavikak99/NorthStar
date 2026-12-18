@@ -302,7 +302,7 @@ async def gather(ctx: Context, info: dict, trace: list) -> dict:
     return out
 
 
-COCOA_TIMEOUT = float(os.getenv("COCOA_TIMEOUT", "10"))
+COCOA_TIMEOUT = float(os.getenv("COCOA_TIMEOUT", "25"))
 
 
 def cocoa_quote(reply) -> str:
