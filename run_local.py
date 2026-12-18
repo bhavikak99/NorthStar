@@ -4,7 +4,7 @@
     python run_local.py --ask "Going to TJ Maxx tonight, in Hindi"
     python run_local.py --kill translator    # starter translator is "offline": watch the failover
     python run_local.py --kill jingle,elf    # both helpers down: NorthStar answers on its own
-    python run_local.py --real elf           # use the real Elf (agents/elf.py) instead of its mock
+    python run_local.py --real elf,jingle    # use the real Elf / Jingle instead of their mocks
 
 Everything runs in one process (a uAgents "Bureau"), so messages never leave
 the laptop. A fake "student" agent sends each question to NorthStar and
@@ -39,13 +39,18 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ask", action="append", help="question to send (repeatable)")
     parser.add_argument("--kill", default="", help="comma list: jingle, elf, translator")
-    parser.add_argument("--real", default="", help="comma list of our agents to run for real instead of mocks: elf")
+    parser.add_argument("--real", default="", help="comma list of our agents to run for real instead of mocks: elf, jingle")
     args = parser.parse_args()
     kill = {k.strip() for k in args.kill.split(",") if k.strip()}
     questions = args.ask or DEMO_QUESTIONS
 
     ns = northstar.build_agent(mailbox=False, port=None)
-    jingle = build_mock("jingle", "jingle", dead="jingle" in kill)
+    real_early = {k.strip() for k in args.real.split(",") if k.strip()}
+    if "jingle" in real_early:
+        from agents import jingle as jingle_agent
+        jingle = jingle_agent.build_agent(mailbox=False, port=None)
+    else:
+        jingle = build_mock("jingle", "jingle", dead="jingle" in kill)
     real = {k.strip() for k in args.real.split(",") if k.strip()}
     if "elf" in real:
         from agents import elf as elf_agent
