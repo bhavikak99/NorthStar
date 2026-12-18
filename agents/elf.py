@@ -39,7 +39,7 @@ TIME = r"(\d{1,2}[:.]\d{2}\s*(?:am|pm)?|\d{1,2}\s*(?:am|pm))"
 
 # ---------------------------------------------------------------- core logic (pure, testable)
 def _minutes(t: str | None) -> int | None:
-    if not t:
+    if not t or not isinstance(t, str):  # the LLM sometimes sends true/false or a number here
         return None
     m = re.match(r"\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?", t.lower())
     if not m:

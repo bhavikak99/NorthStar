@@ -197,23 +197,28 @@ PROBLEM_WORDS = re.compile(
 # 2. Gather answers from the helper agents (in parallel, with failover)
 # --------------------------------------------------------------------------
 
+def _str(value) -> str:
+    """Text fields must be text: the LLM sometimes returns true/false/null for them."""
+    return value.strip() if isinstance(value, str) else ""
+
+
 def disruption_payload(info: dict) -> dict:
     return {
         "action": "disruption",
-        "airline": info.get("airline", ""), "flight": info.get("flight", ""),
-        "from": info.get("from", ""), "to": info.get("to", ""),
-        "connection_flight": info.get("connection_flight", ""),
-        "problem": info.get("problem", "") or "missed connection",
-        "landed": info.get("landed", ""), "connection_departs": info.get("connection_departs", ""),
-        "international": bool(info.get("international", False)),
+        "airline": _str(info.get("airline")), "flight": _str(info.get("flight")),
+        "from": _str(info.get("from")), "to": _str(info.get("to")),
+        "connection_flight": _str(info.get("connection_flight")),
+        "problem": _str(info.get("problem")) or "missed connection",
+        "landed": _str(info.get("landed")), "connection_departs": _str(info.get("connection_departs")),
+        "international": info.get("international") is True,
     }
 
 
 def preflight_payload(info: dict) -> dict:
     return {
-        "action": "preflight", "date": info.get("date", ""), "from": info.get("from", ""),
-        "destination_country": info.get("destination_country", ""),
-        "visa": info.get("visa", "") or "F-1",
+        "action": "preflight", "date": _str(info.get("date")), "from": _str(info.get("from")),
+        "destination_country": _str(info.get("destination_country")),
+        "visa": _str(info.get("visa")) or "F-1",
         "returning_to_us": info.get("returning_to_us", True) is not False,
     }
 
@@ -268,17 +273,47 @@ async def gather(ctx: Context, info: dict, trace: list) -> dict:
         jobs["jingle"] = ("jingle", {"action": "ask", "place": place or "holiday",
                                      "question": info.get("question", "")}, True)
 
+    # Grandma Cocoa (bought): a warm one-liner for new tips and holiday/etiquette questions
+    if slots.get("cocoa"):
+        if intent == "report_tip":
+            jobs["cocoa"] = ("cocoa", f"A student just shared this tip to help other international students: "
+                                      f"{info.get('tip') or info.get('raw', '')}", False, COCOA_TIMEOUT)
+        elif intent in ("ask_place", "general"):
+            jobs["cocoa"] = ("cocoa", f"An international student far from home over the holidays asked: "
+                                      f"{info.get('raw') or info.get('question', '')}", False, COCOA_TIMEOUT)
+
     names = list(jobs)
     results = await asyncio.gather(*[
-        caller.call_role(ctx, slots, role, payload, trace, expect_json=expect_json, timeout=AGENT_TIMEOUT)
-        for role, payload, expect_json in jobs.values()
+        caller.call_role(ctx, slots, job[0], job[1], trace, expect_json=job[2],
+                         timeout=job[3] if len(job) > 3 else AGENT_TIMEOUT)
+        for job in jobs.values()
     ])
     out = {"used": []}
     for name, (reply, entry) in zip(names, results):
+        if name == "cocoa":
+            quote = cocoa_quote(reply)
+            if quote:  # credit Cocoa only when we actually use its words
+                out["cocoa"] = quote
+                out["used"].append(entry)
+            continue
         out[name] = reply
         if entry:
             out["used"].append(entry)
     return out
+
+
+COCOA_TIMEOUT = float(os.getenv("COCOA_TIMEOUT", "10"))
+
+
+def cocoa_quote(reply) -> str:
+    """Take only the 'Quote: "..."' line from Cocoa Critic's reply."""
+    if not reply:
+        return ""
+    m = re.search(r"(?im)^\W*quote\W*:\s*(.+)$", str(reply))
+    if not m:
+        return ""
+    quote = re.split(r"\s+[-–—]+\s*grandma", m.group(1), flags=re.I)[0]
+    return quote.strip().strip('"“”*_ ').strip()
 
 
 # --------------------------------------------------------------------------
@@ -387,7 +422,7 @@ def clean_label(text: str) -> str:
 
 
 async def compose(info: dict, res: dict, text: str, trace: list) -> str:
-    helper_results = {k: v for k, v in res.items() if k != "used" and v}
+    helper_results = {k: v for k, v in res.items() if k not in ("used", "cocoa") and v}
     if not helper_results:
         own = await ask(f"Student message: {text}", system=FALLBACK_SYSTEM, fallback=None)
         if own:
@@ -582,6 +617,8 @@ async def run_pipeline(ctx: Context, text: str, language_override: str = "") -> 
     trace.append(f"intent={info['intent']} place={info.get('place') or '-'} language={info.get('language', 'en')}")
     res = await gather(ctx, info, trace)
     answer = await compose(info, res, text, trace)
+    if res.get("cocoa"):
+        answer += f"\n\n🍫 Grandma Cocoa says: “{res['cocoa']}”"
     used = redact_used + list(res["used"])
     note = privacy_line(removed, bool(redact_used))
     if note:

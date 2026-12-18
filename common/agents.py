@@ -133,5 +133,5 @@ class AgentCaller:
                     f"switched to backup {who}, answered {time.monotonic() - started:.1f}s after the first try"
                 )
             return reply, entry
-        trace.append(f"{role}: every agent failed, NorthStar will answer on its own")
+        trace.append(f"{role}: no agent answered, carrying on without it")
         return None, None
