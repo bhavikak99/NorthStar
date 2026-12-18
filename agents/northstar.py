@@ -292,6 +292,8 @@ async def gather(ctx: Context, info: dict, trace: list) -> dict:
     for name, (reply, entry) in zip(names, results):
         if name == "cocoa":
             quote = cocoa_quote(reply)
+            if reply and not re.search(r"(?im)^\W*quote\W*:", str(reply)):
+                ctx.logger.info(f"Cocoa reply had no Quote line, used her first sentences. Raw: {str(reply)[:300]!r}")
             if quote:  # credit Cocoa only when we actually use its words
                 out["cocoa"] = quote
                 out["used"].append(entry)
@@ -306,14 +308,27 @@ COCOA_TIMEOUT = float(os.getenv("COCOA_TIMEOUT", "25"))
 
 
 def cocoa_quote(reply) -> str:
-    """Take only the 'Quote: "..."' line from Cocoa Critic's reply."""
-    if not reply:
+    """Grandma Cocoa's warm line: her 'Quote:' line if there is one, otherwise her first
+    1-2 sentences (about 200 characters max)."""
+    text = str(reply or "").strip()
+    if not text:
         return ""
-    m = re.search(r"(?im)^\W*quote\W*:\s*(.+)$", str(reply))
-    if not m:
-        return ""
-    quote = re.split(r"\s+[-–—]+\s*grandma", m.group(1), flags=re.I)[0]
-    return quote.strip().strip('"“”*_ ').strip()
+    m = re.search(r"(?im)^\W*quote\W*:\s*(.+)$", text)
+    if m:
+        quote = re.split(r"\s+[-–—]+\s*grandma", m.group(1), flags=re.I)[0]
+        quote = quote.strip().strip('"“”*_ ').strip()
+        if quote:
+            return quote[:200]
+    # No Quote line: take the first sentences, skipping markdown and labels like "Marshmallows: 4/5"
+    plain = re.sub(r"[*_#>`]+", "", text)
+    plain = re.sub(r"(?im)^\s*(marshmallows|rating|score)\b.*$", "", plain)
+    plain = re.sub(r"(?im)^\s*[A-Za-z ]{2,20}:\s*", "", plain)  # drop "Proud of:" style labels
+    plain = re.sub(r"\s+", " ", plain).strip().strip('"“”')
+    sentences = re.split(r"(?<=[.!?])\s+", plain)
+    out = " ".join(sentences[:2]).strip()
+    if len(out) > 200:
+        out = out[:197].rsplit(" ", 1)[0] + "…"
+    return out
 
 
 # --------------------------------------------------------------------------
