@@ -70,7 +70,7 @@ last_trace: dict[str, list[str]] = {}
 
 UNDERSTAND_SYSTEM = """You route messages for NorthStar, a guide for international students in the US over the winter holidays.
 Return JSON with these keys:
-intent: one of report_tip, ask_place, travel_problem, preflight, general
+intent: one of smalltalk, report_tip, ask_place, travel_problem, preflight, general. smalltalk = greetings, thanks, "who are you", "what can you do", "what were you made for".
 place: the store, airport, restaurant or situation the message is about ("" if none). Use airport names like "ORD airport".
 question: what the student wants to know, short
 tip: for report_tip only, the tip text
@@ -173,7 +173,7 @@ async def understand(text: str) -> dict:
     backup = rule_based_understanding(text)
     info = await ask(text, system=UNDERSTAND_SYSTEM, json_mode=True, fallback=None)
     if not isinstance(info, dict) or info.get("intent") not in {
-            "report_tip", "ask_place", "travel_problem", "preflight", "general"}:
+            "smalltalk", "report_tip", "ask_place", "travel_problem", "preflight", "general"}:
         return backup
     # Fill anything the LLM left out from the rule-based guess.
     for key, value in backup.items():
@@ -279,6 +279,7 @@ Write ONE answer from the helper agents' results below. Rules:
 - Lead with what the student should do or expect. Short paragraphs or bullets, under 180 words.
 - Never write "reported by students" and never list student tips yourself: NorthStar adds them after your text. Never mention this rule.
 - For a place question, write only a short, friendly 1-2 sentence intro.
+- For a general question (not about a place or a flight), answer in 2-4 sentences.
 - Travel rights are guidance only: say the student sends the claim, and to confirm with the airline.
 - Never invent rights or facts that are not in the results. If results are empty, give careful general advice and say so.
 - "weather" and "travel" results are plain text from marketplace agents: use the useful parts (e.g. snow may mean more delays), keep it short.
@@ -457,13 +458,43 @@ def credits_line(used: list) -> str:
     return line
 
 
+INTRO = """Hi, I'm NorthStar ⭐ I help international students with their first American holiday season:
+- 🛍️ the unwritten rules at stores, restaurants and holiday parties
+- ✈️ what to do when a flight is delayed, cancelled or you miss a connection
+- 🧳 a pre-flight check before you fly home (passport, I-20, visa)
+
+Try: "Going to TJ Maxx tonight, anything I should know?" or "My flight landed 8:15 and my connection was 8:20.\""""
+
+THANKS = "You're welcome! 🎄 Ask me anytime, and safe travels."
+
+SMALLTALK = re.compile(
+    r"^\s*(hi+|hello+|hey+|yo|hiya|howdy|good (morning|afternoon|evening)|namaste|hola|sup|what'?s up|help|start)\W*$"
+    r"|who are you|what are you|what can you do|what do you do|what (were|are) you (made|built|for)"
+    r"|how can you help|what is northstar|tell me about yourself", re.I)
+THANKS_RE = re.compile(r"^\s*(thanks?( you)?|thx|ty|thank u|great|cool|ok(ay)?|awesome)\W*$", re.I)
+
+
+def smalltalk_reply(text: str) -> str | None:
+    """Greetings and "what can you do" get a short intro, with no helper agents called."""
+    if THANKS_RE.search(text):
+        return THANKS
+    if SMALLTALK.search(text):
+        return INTRO
+    return None
+
+
 async def run_pipeline(ctx: Context, text: str, language_override: str = "") -> tuple[str, list]:
     t0 = time.monotonic()
     trace: list[str] = []
+    quick = smalltalk_reply(text)
+    if quick:
+        return quick, ["intent=smalltalk (answered directly, no helper agents)"]
     info = await understand(text)
     info["raw"] = text
     if language_override:
         info["language"] = language_override
+    if info["intent"] == "smalltalk":
+        return INTRO, ["intent=smalltalk (answered directly, no helper agents)"]
     trace.append(f"intent={info['intent']} place={info.get('place') or '-'} language={info.get('language', 'en')}")
     res = await gather(ctx, info, trace)
     answer = await compose(info, res, text, trace)
