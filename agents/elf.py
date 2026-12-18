@@ -1,4 +1,4 @@
-"""Elf (Rescue): when holiday travel breaks, NorthStar sends an Elf.
+"""Rudolph (Rescue): when holiday travel breaks, NorthStar sends Rudolph.
 
 Run: python -m agents.elf   (port 8002, mailbox; ELF_SEED in .env)
 
@@ -201,7 +201,7 @@ async def llm_fill(text: str, facts: dict) -> dict:
 # ---------------------------------------------------------------- friendly text for humans
 def disruption_text(res: dict, facts: dict) -> str:
     gap = res.get("minutes_to_connect")
-    head = "🧝 Elf here. Your holiday travel broke, so let's fix it."
+    head = "🦌 Rudolph here. Your holiday travel broke, so let's fix it."
     if gap is not None and res["problem_type"] == "missed_connection":
         head += f" You had {gap} min to connect, so treat the connection as missed and act now."
     parts = [head,
@@ -218,7 +218,7 @@ def disruption_text(res: dict, facts: dict) -> str:
 def preflight_text(res: dict, req: dict) -> str:
     dest = req.get("destination_country") or "home"
     when = f" on {req['date']}" if req.get("date") else ""
-    parts = [f"🧝 Elf here. Pre-flight check for flying to {dest}{when} and coming back to the US:",
+    parts = [f"🦌 Rudolph here. Pre-flight check for flying to {dest}{when} and coming back to the US:",
              "**Documents**\n" + "\n".join(f"☐ {c['item']}: {c['why']}" for c in res["checklist"]),
              "**Packing**\n" + "\n".join(f"☐ {p}" for p in res["packing"]),
              "**Heads up**\n" + "\n".join(f"⚠️ {w}" for w in res["warnings"]),
@@ -251,7 +251,7 @@ async def answer_human(ctx: Context, user: str, text: str):
         _pending[user] = (facts, time.time())
         gap = gap_minutes(facts.get("landed"), facts.get("connection_departs"))
         hint = f" You've got {gap} min, so start walking to the transfer desk while you answer." if gap is not None else ""
-        await ctx.send(user, make_text_message(f"🧝 I'm on it. Which airline are you flying?{hint}", end_session=False))
+        await ctx.send(user, make_text_message(f"🦌 I'm on it. Which airline are you flying?{hint}", end_session=False))
         return
     await ctx.send(user, make_text_message(disruption_text(disruption(facts), facts)))
 
@@ -289,7 +289,7 @@ def build_agent(**overrides) -> Agent:
         port=8002,
         mailbox=True,
         readme_path=os.path.join(ROOT, "readmes", "elf.md"),
-        description=("Elf rescues international students when holiday travel breaks: missed connections, "
+        description=("Rudolph rescues international students when holiday travel breaks: missed connections, "
                      "cancellations, bumped flights and lost bags (rights, rebooking, claim email), plus a "
                      "pre-flight check for F-1/J-1 students flying home over winter break."),
     )
@@ -301,5 +301,5 @@ def build_agent(**overrides) -> Agent:
 
 if __name__ == "__main__":
     agent = build_agent()
-    print(f"Elf address: {agent.address}  (paste into .env as ELF_ADDRESS)")
+    print(f"Rudolph address: {agent.address}  (paste into .env as RUDOLPH_ADDRESS)")
     agent.run()

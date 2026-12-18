@@ -7,7 +7,7 @@ What happens when a student writes "Going to TJ Maxx tonight, tell me in Hindi":
                    flight details and the student's language. Uses the
                    ASI:One LLM, with keyword rules as a backup.
 2. gather()      - call our helper agents, in parallel when both apply:
-                   Jingle (local norms + student tips) and Elf (travel
+                   Jingle (local norms + student tips) and Rudolph (travel
                    rescue + pre-flight check), plus the bought travel agent.
                    Each call has a timeout and backups (common/agents.py).
 3. compose()     - turn the agents' JSON into one friendly answer
@@ -250,7 +250,7 @@ async def gather(ctx: Context, info: dict, trace: list) -> dict:
 COMPOSE_SYSTEM = """You are NorthStar, a warm, practical guide for international students in their first American winter.
 Write ONE answer from the helper agents' results below. Rules:
 - Lead with what the student should do or expect. Short paragraphs or bullets, under 180 words.
-- Label crowd tips as "reported by students".
+- Use the label "reported by students" ONLY for tips from the jingle results' "tips" list. Never put it on your own advice or on Rudolph's rules.
 - Travel rights are guidance only: say the student sends the claim, and to confirm with the airline.
 - Never invent rights or facts that are not in the results. If results are empty, give careful general advice and say so.
 - Do not add a credits line; it is added later."""
@@ -331,6 +331,9 @@ async def compose(info: dict, res: dict, text: str, trace: list) -> str:
     if answer is None:
         trace.append("LLM unavailable for writing; used the plain template")
         return template
+    # No real crowd tips from Jingle? Then nothing may be labelled "reported by students".
+    if not (res.get("jingle") or {}).get("tips"):
+        answer = re.sub(r"(?im)^.*reported by students.*\n?", "", answer).strip()
     # Keep the claim draft word for word: it's what the student will send.
     claim = (res.get("elf") or {}).get("claim_draft")
     if claim and claim[:40] not in answer:

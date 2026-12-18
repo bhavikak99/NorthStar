@@ -36,7 +36,8 @@ def load_slots(path: Path = SLOTS_PATH) -> dict:
     """slots.json: {"role": [{"address", "name", "creator"}, ...]}, starter first.
 
     Entries whose address is empty or still a placeholder are skipped. An
-    address can also be given as "env:JINGLE_ADDRESS" to read it from .env.
+    address can also be given as "env:JINGLE_ADDRESS" to read it from .env
+    ("env:A|B" tries A, then B).
     """
     try:
         raw = json.loads(path.read_text())
@@ -51,7 +52,8 @@ def load_slots(path: Path = SLOTS_PATH) -> dict:
         for entry in entries:
             addr = entry.get("address", "")
             if addr.startswith("env:"):
-                addr = os.getenv(addr[4:], "")
+                # "env:A|B" reads A, or B if A is empty (e.g. RUDOLPH_ADDRESS, old name ELF_ADDRESS)
+                addr = next((os.getenv(n, "") for n in addr[4:].split("|") if os.getenv(n, "")), "")
             if addr.startswith("agent1q") and "..." not in addr:
                 good.append({**entry, "address": addr})
         slots[role] = good

@@ -4,7 +4,7 @@
     {"address": "env:JINGLE_ADDRESS", "name": "Jingle", "creator": "our team"}
   ],
   "elf": [
-    {"address": "env:ELF_ADDRESS", "name": "Elf", "creator": "our team"}
+    {"address": "env:RUDOLPH_ADDRESS|ELF_ADDRESS", "name": "Rudolph", "creator": "our team"}
   ],
   "translator": [
     {"address": "agent1q...", "name": "Translator (bought)", "creator": "Creator A"},

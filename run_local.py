@@ -4,7 +4,7 @@
     python run_local.py --ask "Going to TJ Maxx tonight, in Hindi"
     python run_local.py --kill translator    # starter translator is "offline": watch the failover
     python run_local.py --kill jingle,elf    # both helpers down: NorthStar answers on its own
-    python run_local.py --real elf,jingle    # use the real Elf / Jingle instead of their mocks
+    python run_local.py --real elf,jingle    # use the real Rudolph / Jingle instead of their mocks
 
 Everything runs in one process (a uAgents "Bureau"), so messages never leave
 the laptop. A fake "student" agent sends each question to NorthStar and
@@ -63,7 +63,7 @@ def main():
     northstar.slots.clear()
     northstar.slots.update({
         "jingle": [{"address": jingle.address, "name": "Jingle", "creator": "our team"}],
-        "elf": [{"address": elf.address, "name": "Elf", "creator": "our team"}],
+        "elf": [{"address": elf.address, "name": "Rudolph", "creator": "our team"}],
         "translator": [
             {"address": translator.address, "name": "Translator", "creator": "Creator A (mock)"},
             {"address": translator_backup.address, "name": "Translator backup", "creator": "Creator C (mock)"},

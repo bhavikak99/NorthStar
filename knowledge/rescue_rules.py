@@ -1,4 +1,4 @@
-"""Grounded rules for Elf (Rescue). Each rule cites where it comes from; Elf never invents rights.
+"""Grounded rules for Rudolph (Rescue). Each rule cites where it comes from; Rudolph never invents rights.
 
 Checked Dec 18 2026 against:
 - US DOT refund rule, 14 CFR 260 (transportation.gov/briefing-room/what-airline-passengers-need-know-about-dots-automatic-refund-rule)

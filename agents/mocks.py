@@ -1,8 +1,8 @@
 """Stand-in agents for testing NorthStar before the real ones are ready.
 
-They follow the same JSON contracts as the real Jingle and Elf, with a few
+They follow the same JSON contracts as the real Jingle and Rudolph, with a few
 hard-coded answers, plus a fake "bought" translator. Used by run_local.py.
-Once Jingle, Elf and the bought agents are live, NorthStar talks to the real
+Once Jingle, Rudolph and the bought agents are live, NorthStar talks to the real
 addresses in slots.json instead and these are not needed.
 
 A mock can be made "dead" (it ignores every message) to show failover:

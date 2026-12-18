@@ -1,4 +1,4 @@
-"""Checks Elf against the team brief's "done when" list, with no Agentverse needed.
+"""Checks Rudolph against the team brief's "done when" list, with no Agentverse needed.
 
     python -m tests.test_elf      # expect "RESULT: 5/5 checks passed"
 """
