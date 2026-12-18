@@ -1,0 +1,262 @@
+[
+ {
+  "id": "t1",
+  "place": "TJ Maxx",
+  "city": "",
+  "category": "store",
+  "tip": "Staff count the items you take into the fitting room (often a limit of about 6-8) and hand you a numbered tag. It's routine, not suspicion. Hand the tag and any items back on your way out.",
+  "reports": 4,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t2",
+  "place": "TJ Maxx",
+  "city": "",
+  "category": "store",
+  "tip": "The 'compare at' price on the tag is a reference price, not a discount you can negotiate. Keep your receipt: returns usually need it and have a time limit.",
+  "reports": 2,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t3",
+  "place": "Costco",
+  "city": "",
+  "category": "store",
+  "tip": "You need a membership card to shop, and staff check your receipt at the exit. Everyone gets checked, so just hold it out.",
+  "reports": 3,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t4",
+  "place": "Costco",
+  "city": "",
+  "category": "store",
+  "tip": "Many Costco stores only take Visa credit cards (debit cards work too). Check your card before you fill a cart.",
+  "reports": 2,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t5",
+  "place": "Walmart",
+  "city": "",
+  "category": "store",
+  "tip": "Sometimes an employee at the door asks to see your receipt. It's a normal check, not an accusation.",
+  "reports": 2,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t6",
+  "place": "Target",
+  "city": "",
+  "category": "store",
+  "tip": "Shelf prices don't include sales tax. Tax is added at the register, so the total is a bit higher than the tags.",
+  "reports": 3,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t7",
+  "place": "CVS",
+  "city": "",
+  "category": "store",
+  "tip": "Things like razors, cosmetics or medicine are often in locked cases. Press the call button and an employee comes to unlock it. That's normal.",
+  "reports": 3,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t8",
+  "place": "Trader Joe's",
+  "city": "",
+  "category": "store",
+  "tip": "In California, stores charge for bags (paper bags cost at least 10 cents). Bring your own reusable bag.",
+  "reports": 2,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t9",
+  "place": "Self-checkout",
+  "city": "",
+  "category": "store",
+  "tip": "The bagging area weighs your items. Put each item in the bag right after scanning it, or the machine pauses and calls staff. Just wait for them, it happens to everyone.",
+  "reports": 2,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t10",
+  "place": "Restaurants",
+  "city": "",
+  "category": "restaurant",
+  "tip": "Tip 18-20% of the pre-tax bill at sit-down restaurants. The server's pay depends on it. Write the tip on the receipt line and sign it.",
+  "reports": 5,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t11",
+  "place": "Restaurants",
+  "city": "",
+  "category": "restaurant",
+  "tip": "Tap water is free and refills are normal. You don't have to buy bottled water.",
+  "reports": 3,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t12",
+  "place": "Restaurants",
+  "city": "",
+  "category": "restaurant",
+  "tip": "Ask 'Can I get the check?' when you're ready. They may also bring it without you asking: that doesn't mean you have to leave.",
+  "reports": 2,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t13",
+  "place": "Restaurants",
+  "city": "",
+  "category": "restaurant",
+  "tip": "Portions are big. Asking for a to-go box for leftovers is completely normal.",
+  "reports": 2,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t14",
+  "place": "JFK airport",
+  "city": "New York",
+  "category": "airport",
+  "tip": "International to domestic at JFK means you collect your bags after customs, re-check them at the connection bag drop, and go through security again. Leave at least 2 hours.",
+  "reports": 5,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t15",
+  "place": "ORD airport",
+  "city": "Chicago",
+  "category": "airport",
+  "tip": "At O'Hare, international flights arrive at Terminal 5. For a domestic connection, collect and re-check your bags after customs, then take the free airport train to your terminal and go through security again.",
+  "reports": 3,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t16",
+  "place": "SFO airport",
+  "city": "San Francisco",
+  "category": "airport",
+  "tip": "The free AirTrain connects all SFO terminals. There are free water bottle refill stations after security, so bring an empty bottle.",
+  "reports": 2,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t17",
+  "place": "Any US airport",
+  "city": "",
+  "category": "airport",
+  "tip": "TSA liquids rule: 3.4 oz (100 ml) containers in one quart-size clear bag in your carry-on. Power banks go in carry-on only.",
+  "reports": 4,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t18",
+  "place": "Any US airport",
+  "city": "",
+  "category": "airport",
+  "tip": "Global Entry kiosks are for enrolled travellers only. On F-1 or J-1 use the regular 'Visitors / All other passports' line with your I-20 or DS-2019 in hand.",
+  "reports": 3,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t19",
+  "place": "Any US airport",
+  "city": "",
+  "category": "airport",
+  "tip": "If your flight is cancelled, call the airline while you stand in the customer service line. Whoever answers first rebooks you.",
+  "reports": 3,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t20",
+  "place": "Secret Santa",
+  "city": "",
+  "category": "holiday",
+  "tip": "Stick to the price limit (often $20-25). Spending much more can make others uncomfortable. Include a gift receipt if you can.",
+  "reports": 3,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t21",
+  "place": "Host family dinner",
+  "city": "",
+  "category": "holiday",
+  "tip": "Bring a small gift (dessert, flowers or chocolates), tell your host about dietary needs in advance, offer to help clear the table, and send a thank-you text the next day.",
+  "reports": 4,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t22",
+  "place": "Christmas Day",
+  "city": "",
+  "category": "holiday",
+  "tip": "On Dec 25 most stores, restaurants and campus buildings are closed, and many close early on Dec 24. Buy groceries ahead. Dec 26 is a normal day in the US.",
+  "reports": 4,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t23",
+  "place": "Holidays",
+  "city": "",
+  "category": "holiday",
+  "tip": "'Happy holidays' is the safe, friendly greeting for everyone in December.",
+  "reports": 2,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t24",
+  "place": "Campus",
+  "city": "",
+  "category": "campus",
+  "tip": "Some dorms close over winter break, so check if you need break housing. The international office usually closes around Dec 24-Jan 1: get your I-20 travel signature before then.",
+  "reports": 3,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t25",
+  "place": "BART",
+  "city": "San Francisco Bay Area",
+  "category": "transit",
+  "tip": "On BART you tap your Clipper card (or phone) both when you enter and when you exit. On Caltrain, tap before you board: inspectors fine riders without proof of payment.",
+  "reports": 2,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ },
+ {
+  "id": "t26",
+  "place": "Uber / Lyft",
+  "city": "",
+  "category": "transit",
+  "tip": "Sitting in the back is normal. Tipping in the app is optional but appreciated (about 10-15%). Check the plate number before you get in.",
+  "reports": 2,
+  "created_at": "2026-12-18T12:00:00-08:00",
+  "source": "team seed"
+ }
+]

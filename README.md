@@ -27,7 +27,8 @@ python run_local.py           # NorthStar + stand-in agents, demo questions, no 
 python run_local.py --kill translator   # failover demo
 python -m agents.northstar    # the real agent: open the Inspector link, Connect, Mailbox
 python -m agents.elf          # Elf for real (ELF_SEED in .env); same Inspector -> Connect -> Mailbox
-python run_local.py --real elf   # NorthStar with the real Elf instead of its mock
+python -m agents.jingle       # Jingle for real (JINGLE_SEED in .env); Inspector -> Connect -> Mailbox
+python run_local.py --real elf,jingle   # NorthStar with the real Elf and Jingle instead of mocks
 python -m tests.test_elf      # Elf's "done when" checks: expect 5/5
 ```
 
@@ -37,6 +38,12 @@ How NorthStar works, in plain words: [docs/NORTHSTAR_EXPLAINED.md](docs/NORTHSTA
 
 Requests are JSON inside a Chat Protocol `TextContent`; replies to JSON are JSON.
 Plain text means a human in ASI:One. See the team brief for the full contracts.
+
+## Jingle (heads up): how tips work
+
+- Tips live in `data/tips.json`: 26 seed tips from our team (stores, airports, restaurants, holidays, campus, transit) plus everything students report live.
+- `ask` matches the place by alias (e.g. "Marshalls" goes to TJ Maxx, "O'Hare" to ORD airport). It returns the top 5 tips by number of reports, and for an airport it adds general US airport tips. If nothing matches, it gives an LLM heads-up marked "general advice, not student reported". Without an LLM, it says honestly that there are no tips yet.
+- `report` cleans the tip (with the LLM if a key is set) and picks a category. If a tip says the same thing about the same place, it adds one to `reports` instead of creating a duplicate.
 
 ## Elf (rescue): what's behind the answers
 
