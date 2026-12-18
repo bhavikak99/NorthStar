@@ -38,7 +38,7 @@ DEMO_QUESTIONS = [
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ask", action="append", help="question to send (repeatable)")
-    parser.add_argument("--kill", default="", help="comma list: jingle, elf, translator")
+    parser.add_argument("--kill", default="", help="comma list: jingle, elf, translator, weather, roamie")
     parser.add_argument("--real", default="", help="comma list of our agents to run for real instead of mocks: elf, jingle")
     args = parser.parse_args()
     kill = {k.strip() for k in args.kill.split(",") if k.strip()}
@@ -59,11 +59,15 @@ def main():
         elf = build_mock("elf", "elf", dead="elf" in kill)
     translator = build_mock("translator_a", "translator", dead="translator" in kill)
     translator_backup = build_mock("translator_b", "translator")
+    weather = build_mock("weather", "weather", dead="weather" in kill)
+    roamie = build_mock("roamie", "travel", dead="roamie" in kill)
 
     northstar.slots.clear()
     northstar.slots.update({
         "jingle": [{"address": jingle.address, "name": "Jingle", "creator": "our team"}],
         "elf": [{"address": elf.address, "name": "Rudolph", "creator": "our team"}],
+        "weather": [{"address": weather.address, "name": "Current Weather Data", "creator": "dbakhru (mock)"}],
+        "travel": [{"address": roamie.address, "name": "Roamie", "creator": "sharanya36 (mock)"}],
         "translator": [
             {"address": translator.address, "name": "Translator", "creator": "Creator A (mock)"},
             {"address": translator_backup.address, "name": "Translator backup", "creator": "Creator C (mock)"},
@@ -102,7 +106,7 @@ def main():
         asyncio.create_task(script(ctx))
 
     bureau = Bureau(port=8010)
-    for a in (ns, jingle, elf, translator, translator_backup, student):
+    for a in (ns, jingle, elf, translator, translator_backup, weather, roamie, student):
         bureau.add(a)
     bureau.run()
 

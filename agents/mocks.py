@@ -110,6 +110,11 @@ def build_mock(name: str, kind: str, dead: bool = False, **agent_kwargs) -> Agen
             await ctx.send(sender, make_json_message(jingle_reply(req or {"action": "ask", "place": text})))
         elif kind == "elf":
             await ctx.send(sender, make_json_message(elf_reply(req or {"action": "disruption"})))
+        elif kind == "weather":
+            await ctx.send(sender, make_text_message("Chicago: -3°C, light snow, wind 20 km/h. (mock weather)"))
+        elif kind == "travel":
+            await ctx.send(sender, make_text_message(
+                "If you're stuck overnight near O'Hare, the Blue Line runs 24/7 to downtown Chicago. (mock Roamie)"))
         else:
             await ctx.send(sender, make_text_message(translator_reply(text)))
 

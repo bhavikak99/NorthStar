@@ -40,6 +40,11 @@ from common.agents import AgentCaller, load_slots
 from common.chat import get_text, make_ack, make_text_message, parse_json
 from common.llm import ask
 
+try:  # Rudolph's airport table, used to name the city for the weather agent
+    from knowledge.airports import AIRPORTS
+except ImportError:  # pragma: no cover
+    AIRPORTS = {}
+
 load_dotenv()
 
 DEMO_MODE = os.getenv("DEMO_MODE", "0") == "1"
@@ -202,8 +207,30 @@ def preflight_payload(info: dict) -> dict:
     }
 
 
+def weather_city(info: dict) -> str:
+    """The city whose weather matters: where the student is stuck or flying from."""
+    for key in ("to", "from"):
+        code = (info.get(key) or "").upper()
+        if code in AIRPORTS:
+            return AIRPORTS[code][0]
+    m = re.search(r"\b([A-Z]{3})\b", info.get("place", ""))
+    if m and m.group(1) in AIRPORTS:
+        return AIRPORTS[m.group(1)][0]
+    return ""
+
+
+def add_bought_jobs(jobs: dict, info: dict):
+    """Bought marketplace agents don't speak our JSON, so they get a plain-text
+    question and we use their text reply. A role with no address in .env is skipped."""
+    city = weather_city(info)
+    if slots.get("weather") and city:
+        jobs["weather"] = ("weather", f"What is the current weather in {city}?", False)
+    if slots.get("travel"):
+        jobs["travel"] = ("travel", info.get("raw") or info.get("question", ""), False)
+
+
 async def gather(ctx: Context, info: dict, trace: list) -> dict:
-    """Returns {"jingle": reply, "elf": reply, "travel": text, "used": [slot entries]}."""
+    """Returns {"jingle": reply, "elf": reply, "weather": text, "travel": text, "used": [slot entries]}."""
     intent = info["intent"]
     place = info.get("place", "")
     jobs = {}
@@ -219,13 +246,13 @@ async def gather(ctx: Context, info: dict, trace: list) -> dict:
         if place:
             jobs["jingle"] = ("jingle", {"action": "ask", "place": place,
                                          "question": "tips for stranded or connecting travelers"}, True)
-        if slots.get("travel"):
-            jobs["travel"] = ("travel", info.get("question", ""), False)
+        add_bought_jobs(jobs, info)
     elif intent == "preflight":
         jobs["elf"] = ("elf", preflight_payload(info), True)
         if place:
             jobs["jingle"] = ("jingle", {"action": "ask", "place": place,
                                          "question": "airport tips for international students flying home"}, True)
+        add_bought_jobs(jobs, info)
     else:  # general holiday question: ask Jingle about the situation anyway
         jobs["jingle"] = ("jingle", {"action": "ask", "place": place or "holiday",
                                      "question": info.get("question", "")}, True)
@@ -250,9 +277,11 @@ async def gather(ctx: Context, info: dict, trace: list) -> dict:
 COMPOSE_SYSTEM = """You are NorthStar, a warm, practical guide for international students in their first American winter.
 Write ONE answer from the helper agents' results below. Rules:
 - Lead with what the student should do or expect. Short paragraphs or bullets, under 180 words.
-- Use the label "reported by students" ONLY for tips from the jingle results' "tips" list. Never put it on your own advice or on Rudolph's rules.
+- Never write "reported by students" and never list student tips yourself: NorthStar adds them after your text.
+- For a place question, write only a short, friendly 1-2 sentence intro.
 - Travel rights are guidance only: say the student sends the claim, and to confirm with the airline.
 - Never invent rights or facts that are not in the results. If results are empty, give careful general advice and say so.
+- "weather" and "travel" results are plain text from marketplace agents: use the useful parts (e.g. snow may mean more delays), keep it short.
 - Do not add a credits line; it is added later."""
 
 
@@ -262,6 +291,28 @@ Your helper agents are offline, so answer from general knowledge only. Rules:
 - Do NOT say "reported by students" and do NOT invent student tips, reports or statistics.
 - Do NOT claim specific legal rights or compensation. Say to confirm with the airline or official sources.
 - Do not add a credits line."""
+
+
+STUDENT_TIPS_HEADING = "🎓 From students who've been there:"
+
+
+def student_tips(res: dict) -> list:
+    """Real crowd tips from Jingle (empty if Jingle only had general advice)."""
+    jingle = res.get("jingle") or {}
+    if "not student reported" in str(jingle.get("source", "")).lower():
+        return []
+    return [t for t in jingle.get("tips") or [] if isinstance(t, dict) and t.get("tip")]
+
+
+def student_tips_block(res: dict, limit: int = 4) -> str:
+    tips = student_tips(res)[:limit]
+    if not tips:
+        return ""
+    lines = []
+    for t in tips:
+        n = t.get("reports") or 0
+        lines.append(f"• {t['tip'].strip()}" + (f" ({n} students)" if n and n > 1 else ""))
+    return STUDENT_TIPS_HEADING + "\n" + "\n".join(lines)
 
 
 def _bullets(items, limit=5):
@@ -300,15 +351,24 @@ def template_answer(info: dict, res: dict) -> str:
             parts.append("Packing:\n" + _bullets(elf.get("packing")))
         if elf.get("warnings"):
             parts.append("Watch out:\n" + _bullets(elf.get("warnings")))
-    if jingle and intent != "report_tip" and (jingle.get("tips") or jingle.get("summary")):
-        heading = f"Heads up for {info['place']}" if info.get("place") else "Heads up"
-        source = jingle.get("source", "reported by students")
-        body = jingle.get("summary", "")
-        tips = _bullets([t for t in jingle.get("tips") or [] if not isinstance(t, dict) or t.get("tip") != body], 3)
-        parts.append(f"{heading} ({source}):\n{body}\n{tips}".strip())
+    if jingle and intent != "report_tip":
+        if student_tips(res):
+            if intent == "ask_place":
+                parts.insert(0, f"Here's your heads up for {info.get('place') or 'that'} 👇")
+        elif jingle.get("summary"):
+            parts.append(f"Heads up: {jingle['summary']} (general advice, not reported by students)")
+    if res.get("weather"):
+        parts.append("Weather right now:\n" + str(res["weather"]).strip())
     if res.get("travel"):
-        parts.append("From the travel agent:\n" + str(res["travel"]))
+        parts.append("Travel ideas:\n" + str(res["travel"]).strip())
     return "\n\n".join(p for p in parts if p)
+
+
+def clean_label(text: str) -> str:
+    """Remove any "reported by students" wording the LLM added on its own."""
+    text = re.sub(r"(?im)^[\s*#_-]*reported by students[\s*_:]*$\n?", "", text)  # heading-only lines
+    text = re.sub(r"(?i)\s*\(?reported by students\)?:?", "", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
 async def compose(info: dict, res: dict, text: str, trace: list) -> str:
@@ -317,23 +377,31 @@ async def compose(info: dict, res: dict, text: str, trace: list) -> str:
         own = await ask(f"Student message: {text}", system=FALLBACK_SYSTEM, fallback=None)
         if own:
             # Never claim crowd tips we don't have: drop any line that says "reported by students".
-            own = re.sub(r"(?im)^.*reported by students.*\n?", "", own).strip()
+            own = clean_label(own)
             trace.append("no helper agent answered; NorthStar answered with its own LLM")
             return own + "\n\n(My helper agents were unreachable, so this is general advice from NorthStar.)"
         trace.append("no helper agent answered and the LLM is down; sent a safe canned answer")
         return ("Sorry, my helper agents and my AI are both unreachable right now. "
                 "For travel problems, go to your airline's service desk and ask about rebooking, "
                 "meal vouchers and a hotel. Please try me again in a minute.")
+    tips_block = student_tips_block(res)
     template = template_answer(info, res)
+    if tips_block:
+        template = (template + "\n\n" + tips_block).strip()
+    # The LLM never sees Jingle's tips: NorthStar lists them itself, once, under one heading.
+    for_llm = dict(helper_results)
+    if tips_block and info["intent"] != "report_tip":
+        for_llm["jingle"] = (f"{len(student_tips(res))} student tips about {info.get('place') or 'this'} "
+                             "will be listed right after your text. Do not repeat or summarize them.")
     prompt = (f"Student message: {text}\nDetected intent: {info['intent']}\n"
-              f"Helper agent results (JSON): {helper_results}")
+              f"Helper agent results: {for_llm}")
     answer = await ask(prompt, system=COMPOSE_SYSTEM, fallback=None)
     if answer is None:
         trace.append("LLM unavailable for writing; used the plain template")
         return template
-    # No real crowd tips from Jingle? Then nothing may be labelled "reported by students".
-    if not (res.get("jingle") or {}).get("tips"):
-        answer = re.sub(r"(?im)^.*reported by students.*\n?", "", answer).strip()
+    answer = clean_label(answer)
+    if tips_block:
+        answer = answer.rstrip() + "\n\n" + tips_block
     # Keep the claim draft word for word: it's what the student will send.
     claim = (res.get("elf") or {}).get("claim_draft")
     if claim and claim[:40] not in answer:
@@ -391,6 +459,7 @@ async def run_pipeline(ctx: Context, text: str, language_override: str = "") -> 
     t0 = time.monotonic()
     trace: list[str] = []
     info = await understand(text)
+    info["raw"] = text
     if language_override:
         info["language"] = language_override
     trace.append(f"intent={info['intent']} place={info.get('place') or '-'} language={info.get('language', 'en')}")

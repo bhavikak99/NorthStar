@@ -55,7 +55,10 @@ def load_slots(path: Path = SLOTS_PATH) -> dict:
                 # "env:A|B" reads A, or B if A is empty (e.g. RUDOLPH_ADDRESS, old name ELF_ADDRESS)
                 addr = next((os.getenv(n, "") for n in addr[4:].split("|") if os.getenv(n, "")), "")
             if addr.startswith("agent1q") and "..." not in addr:
-                good.append({**entry, "address": addr})
+                creator = entry.get("creator", "")
+                if creator.startswith("env:"):  # e.g. the translator's creator, known only after we buy it
+                    creator = os.getenv(creator[4:], "") or "marketplace creator"
+                good.append({**entry, "address": addr.strip(), "creator": creator})
         slots[role] = good
     return slots
 

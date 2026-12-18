@@ -1,16 +1,19 @@
 {
-  "_help": "Each role lists the starter agent first, then backups. Swap a bought agent by editing its address. 'env:NAME' reads the address from .env. Placeholder addresses (agent1q...) are ignored.",
+  "_help": "Each role lists the starter agent first, then backups. 'env:NAME' reads the address from .env ('env:A|B' tries A, then B). Empty or placeholder addresses are skipped, so a role with no address is simply not called. Bought agents get plain-text questions.",
   "jingle": [
     {"address": "env:JINGLE_ADDRESS", "name": "Jingle", "creator": "our team"}
   ],
   "elf": [
     {"address": "env:RUDOLPH_ADDRESS|ELF_ADDRESS", "name": "Rudolph", "creator": "our team"}
   ],
-  "translator": [
-    {"address": "agent1q...", "name": "Translator (bought)", "creator": "Creator A"},
-    {"address": "agent1q...", "name": "Translator backup (bought)", "creator": "Creator C"}
+  "weather": [
+    {"address": "env:WEATHER_ADDRESS", "name": "Current Weather Data", "creator": "dbakhru"}
   ],
   "travel": [
-    {"address": "agent1q...", "name": "Travel agent (bought)", "creator": "Creator B"}
+    {"address": "env:ROAMIE_ADDRESS", "name": "Roamie", "creator": "sharanya36"}
+  ],
+  "translator": [
+    {"address": "env:TRANSLATOR_ADDRESS", "name": "Translator", "creator": "env:TRANSLATOR_CREATOR"},
+    {"address": "env:TRANSLATOR_BACKUP_ADDRESS", "name": "Translator backup", "creator": "env:TRANSLATOR_BACKUP_CREATOR"}
   ]
 }
