@@ -1,0 +1,16 @@
+{
+  "_help": "Each role lists the starter agent first, then backups. Swap a bought agent by editing its address. 'env:NAME' reads the address from .env. Placeholder addresses (agent1q...) are ignored.",
+  "jingle": [
+    {"address": "env:JINGLE_ADDRESS", "name": "Jingle", "creator": "our team"}
+  ],
+  "elf": [
+    {"address": "env:ELF_ADDRESS", "name": "Elf", "creator": "our team"}
+  ],
+  "translator": [
+    {"address": "agent1q...", "name": "Translator (bought)", "creator": "Creator A"},
+    {"address": "agent1q...", "name": "Translator backup (bought)", "creator": "Creator C"}
+  ],
+  "travel": [
+    {"address": "agent1q...", "name": "Travel agent (bought)", "creator": "Creator B"}
+  ]
+}

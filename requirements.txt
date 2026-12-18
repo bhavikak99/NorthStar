@@ -1,0 +1,3 @@
+uagents>=0.27
+openai>=1.0
+python-dotenv>=1.0
