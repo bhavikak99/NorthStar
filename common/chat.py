@@ -13,6 +13,7 @@ JSON. Otherwise a human typed it in ASI:One, so reply in friendly text.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -43,10 +44,18 @@ def make_ack(msg: ChatMessage) -> ChatAcknowledgement:
     return ChatAcknowledgement(timestamp=now(), acknowledged_msg_id=msg.msg_id)
 
 
+_MENTION = re.compile(r"^(\s*@agent1q[0-9a-z]+[\s,:]*)+")
+
+
+def strip_mentions(text: str) -> str:
+    """ASI:One/Agentverse put "@agent1q..." in front of messages; drop it."""
+    return _MENTION.sub("", text or "").strip()
+
+
 def get_text(msg: ChatMessage) -> str:
-    """Join all the text pieces of a ChatMessage."""
+    """Join all the text pieces of a ChatMessage (without a leading @agent mention)."""
     parts = [c.text for c in msg.content if isinstance(c, TextContent)]
-    return "\n".join(parts).strip()
+    return strip_mentions("\n".join(parts))
 
 
 def parse_json(text: str):

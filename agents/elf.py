@@ -283,6 +283,7 @@ async def on_chat(ctx: Context, sender: str, msg: ChatMessage):
         return
     quick = smalltalk_reply(text, RUDOLPH_INTRO) if text else None
     if quick:  # a human said hi / asked what Rudolph does: short intro
+        _pending.pop(sender, None)  # a greeting starts fresh: forget any half-finished question
         await ctx.send(sender, make_text_message(quick))
         return
     if text:
@@ -298,7 +299,7 @@ async def on_ack(ctx: Context, sender: str, msg: ChatAcknowledgement):
 
 def build_agent(**overrides) -> Agent:
     options = dict(
-        name="elf",
+        name="rudolph",  # display name only; the address comes from ELF_SEED, so it does not change
         seed=os.getenv("ELF_SEED", "elf-dev-seed-change-me"),
         port=8002,
         mailbox=True,
