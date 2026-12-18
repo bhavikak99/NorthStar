@@ -38,7 +38,7 @@ DEMO_QUESTIONS = [
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ask", action="append", help="question to send (repeatable)")
-    parser.add_argument("--kill", default="", help="comma list: jingle, elf, translator, weather, cocoa, redactor")
+    parser.add_argument("--kill", default="", help="comma list: jingle, elf, translator, weather, cocoa, kingmaker, redactor")
     parser.add_argument("--real", default="", help="comma list of our agents to run for real instead of mocks: elf, jingle")
     args = parser.parse_args()
     kill = {k.strip() for k in args.kill.split(",") if k.strip()}
@@ -61,6 +61,7 @@ def main():
     translator_backup = build_mock("translator_b", "translator")
     weather = build_mock("weather", "weather", dead="weather" in kill)
     cocoa = build_mock("cocoa", "cocoa", dead="cocoa" in kill)
+    kingmaker = build_mock("kingmaker", "kingmaker", dead="kingmaker" in kill)
     redactor = build_mock("redactor", "redactor", dead="redactor" in kill)
 
     northstar.slots.clear()
@@ -69,6 +70,7 @@ def main():
         "elf": [{"address": elf.address, "name": "Rudolph", "creator": "our team"}],
         "weather": [{"address": weather.address, "name": "Current Weather Data", "creator": "dbakhru (mock)"}],
         "redactor": [{"address": redactor.address, "name": "Need-to-Know Redactor", "creator": "nianniaw (mock)"}],
+        "kingmaker": [{"address": kingmaker.address, "name": "Kingmaker Scout", "creator": "seller (mock)"}],
         "cocoa": [{"address": cocoa.address, "name": "Cocoa Critic", "creator": "tasos (mock)"}],
         "translator": [
             {"address": translator.address, "name": "Translator", "creator": "Creator A (mock)"},
@@ -108,7 +110,7 @@ def main():
         asyncio.create_task(script(ctx))
 
     bureau = Bureau(port=8010)
-    for a in (ns, jingle, elf, translator, translator_backup, weather, cocoa, redactor, student):
+    for a in (ns, jingle, elf, translator, translator_backup, weather, cocoa, kingmaker, redactor, student):
         bureau.add(a)
     bureau.run()
 

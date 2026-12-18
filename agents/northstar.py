@@ -620,12 +620,88 @@ def privacy_line(removed: list, by_redactor: bool) -> str:
     return f"🔒 I removed your {items} before sharing your message with other agents{who}."
 
 
+# --------------------------------------------------------------------------
+# Health check: "are your agents working?" -> Kingmaker Scout (bought) tests Jingle and Rudolph live
+# --------------------------------------------------------------------------
+
+HEALTH_RE = re.compile(
+    r"are (your|the|all) (helper )?agents (working|up|ok|okay|alive|online|running)|health ?check|"
+    r"^\W*status\W*$|agent status|scorecard|test (your|the) agents|is (jingle|rudolph) (working|up|online)", re.I)
+KINGMAKER_TIMEOUT = float(os.getenv("KINGMAKER_TIMEOUT", "40"))
+HEALTH_TARGETS = [("jingle", "Jingle 🔔"), ("elf", "Rudolph 🦌")]
+
+
+def short_scorecard(text: str, limit: int = 350) -> str:
+    lines = [re.sub(r"[*_#`]+", "", ln).strip() for ln in str(text).splitlines()]
+    lines = [ln for ln in lines if ln]
+    out = []
+    for ln in lines:
+        if sum(len(x) for x in out) + len(ln) > limit:
+            break
+        out.append(ln)
+    return "\n".join(f"- {ln}" for ln in (out or lines[:1]))
+
+
+async def self_ping(ctx: Context, role: str, trace: list) -> str:
+    """Backup when Kingmaker can't be reached: NorthStar pings the agent itself."""
+    entry = (slots.get(role) or [None])[0]
+    if not entry:
+        return "- not configured"
+    probe = ({"action": "ask", "place": "TJ Maxx", "question": "health check"} if role == "jingle" else
+             {"action": "preflight", "date": "2026-12-20", "from": "SFO", "destination_country": "India",
+              "visa": "F-1", "returning_to_us": True})
+    t0 = time.monotonic()
+    try:
+        await caller.call(ctx, entry["address"], probe, timeout=AGENT_TIMEOUT)
+        return f"- ✅ replied in {time.monotonic() - t0:.1f}s (NorthStar's own ping)"
+    except Exception:
+        return f"- ❌ no reply in {AGENT_TIMEOUT:.0f}s (NorthStar's own ping)"
+
+
+async def health_check(ctx: Context, trace: list) -> str:
+    trace.append("intent=health_check")
+    targets = [(role, label, slots[role][0]["address"]) for role, label in HEALTH_TARGETS if slots.get(role)]
+    used, cards = [], {}
+    if slots.get("kingmaker") and targets:
+        results = await asyncio.gather(*[
+            caller.call_role(ctx, slots, "kingmaker", f"Review {addr}", trace,
+                             expect_json=False, timeout=KINGMAKER_TIMEOUT)
+            for _, _, addr in targets])
+        replies = [(r, e) for r, e in results if r]
+        # Two questions went to the same agent at once: match each scorecard to the address it mentions.
+        for role, _, addr in targets:
+            for r, e in list(replies):
+                if addr[:16] in r or addr in r:
+                    cards[role] = r
+                    replies.remove((r, e))
+                    used.append(e)
+                    break
+        for role, _, _ in targets:  # anything unmatched: keep the order we asked in
+            if role not in cards and replies:
+                r, e = replies.pop(0)
+                cards[role] = r
+                used.append(e)
+    lines = ["🩺 **Agent health check**" + (" (tested live by Kingmaker Scout)" if cards else ""), ""]
+    for role, label, _ in targets:
+        body = short_scorecard(cards[role]) if role in cards else await self_ping(ctx, role, trace)
+        lines.append(f"**{label}**\n{body}\n")
+    if not targets:
+        lines.append("No helper agents are configured in .env yet.")
+    seen = []
+    for e in used:
+        if e not in seen:
+            seen.append(e)
+    return "\n".join(lines).rstrip() + "\n\n" + credits_line(seen)
+
+
 async def run_pipeline(ctx: Context, text: str, language_override: str = "") -> tuple[str, list]:
     t0 = time.monotonic()
     trace: list[str] = []
     quick = smalltalk_reply(text)
     if quick:
         return quick, ["intent=smalltalk (answered directly, no helper agents)"]
+    if HEALTH_RE.search(text):
+        return await health_check(ctx, trace), trace
     redact_used: list = []
     removed: list = []
     text = await redact(ctx, text, trace, redact_used, removed)  # before the AI or any other agent sees it

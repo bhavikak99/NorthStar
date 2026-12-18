@@ -46,5 +46,12 @@
       "name": "Cocoa Critic",
       "creator": "AVemmos"
     }
+  ],
+  "kingmaker": [
+    {
+      "address": "env:KINGMAKER_ADDRESS",
+      "name": "Kingmaker Scout",
+      "creator": "SELLER-NAME (edit in slots.json)"
+    }
   ]
 }
