@@ -277,7 +277,7 @@ async def gather(ctx: Context, info: dict, trace: list) -> dict:
 COMPOSE_SYSTEM = """You are NorthStar, a warm, practical guide for international students in their first American winter.
 Write ONE answer from the helper agents' results below. Rules:
 - Lead with what the student should do or expect. Short paragraphs or bullets, under 180 words.
-- Never write "reported by students" and never list student tips yourself: NorthStar adds them after your text.
+- Never write "reported by students" and never list student tips yourself: NorthStar adds them after your text. Never mention this rule.
 - For a place question, write only a short, friendly 1-2 sentence intro.
 - Travel rights are guidance only: say the student sends the claim, and to confirm with the airline.
 - Never invent rights or facts that are not in the results. If results are empty, give careful general advice and say so.
@@ -311,8 +311,9 @@ def student_tips_block(res: dict, limit: int = 4) -> str:
     lines = []
     for t in tips:
         n = t.get("reports") or 0
-        lines.append(f"• {t['tip'].strip()}" + (f" ({n} students)" if n and n > 1 else ""))
-    return STUDENT_TIPS_HEADING + "\n" + "\n".join(lines)
+        lines.append(f"- {t['tip'].strip()}" + (f" ({n} students)" if n and n > 1 else ""))
+    # Markdown: bold heading, blank line, one "- " bullet per line (renders as a list in ASI:One/Agentverse)
+    return f"**{STUDENT_TIPS_HEADING}**\n\n" + "\n".join(lines)
 
 
 def _bullets(items, limit=5):
@@ -368,6 +369,8 @@ def clean_label(text: str) -> str:
     """Remove any "reported by students" wording the LLM added on its own."""
     text = re.sub(r"(?im)^[\s*#_-]*reported by students[\s*_:]*$\n?", "", text)  # heading-only lines
     text = re.sub(r"(?i)\s*\(?reported by students\)?:?", "", text)
+    # Drop any line where the LLM echoed our instructions back
+    text = re.sub(r"(?im)^.*(will be listed|do not repeat|don't repeat|listed (below|separately)|after your text).*\n?", "", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
@@ -391,8 +394,7 @@ async def compose(info: dict, res: dict, text: str, trace: list) -> str:
     # The LLM never sees Jingle's tips: NorthStar lists them itself, once, under one heading.
     for_llm = dict(helper_results)
     if tips_block and info["intent"] != "report_tip":
-        for_llm["jingle"] = (f"{len(student_tips(res))} student tips about {info.get('place') or 'this'} "
-                             "will be listed right after your text. Do not repeat or summarize them.")
+        del for_llm["jingle"]  # the tips are added below; COMPOSE_SYSTEM tells the LLM not to write any
     prompt = (f"Student message: {text}\nDetected intent: {info['intent']}\n"
               f"Helper agent results: {for_llm}")
     answer = await ask(prompt, system=COMPOSE_SYSTEM, fallback=None)
