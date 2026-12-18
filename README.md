@@ -26,6 +26,9 @@ python -m common.llm          # checks the ASI:One key works
 python run_local.py           # NorthStar + stand-in agents, demo questions, no internet needed
 python run_local.py --kill translator   # failover demo
 python -m agents.northstar    # the real agent: open the Inspector link, Connect, Mailbox
+python -m agents.elf          # Elf for real (ELF_SEED in .env); same Inspector -> Connect -> Mailbox
+python run_local.py --real elf   # NorthStar with the real Elf instead of its mock
+python -m tests.test_elf      # Elf's "done when" checks: expect 5/5
 ```
 
 How NorthStar works, in plain words: [docs/NORTHSTAR_EXPLAINED.md](docs/NORTHSTAR_EXPLAINED.md).
@@ -34,6 +37,15 @@ How NorthStar works, in plain words: [docs/NORTHSTAR_EXPLAINED.md](docs/NORTHSTA
 
 Requests are JSON inside a Chat Protocol `TextContent`; replies to JSON are JSON.
 Plain text means a human in ASI:One. See the team brief for the full contracts.
+
+## Elf (rescue): what's behind the answers
+
+Elf answers from its own rules (`knowledge/`), so it's instant and works without the LLM. The LLM is only used to read messy free text.
+- US: cash refund if the airline cancels or delays you 3h+ domestic / 6h+ international and you decline the alternative ([DOT, 14 CFR 260](https://www.transportation.gov/briefing-room/what-airline-passengers-need-know-about-dots-automatic-refund-rule)). No federal cash compensation for delays. Meals and hotel depend on each airline's own commitments ([DOT dashboard](https://www.transportation.gov/airconsumer/airline-customer-service-dashboard)).
+- EU261 / UK261 / Canada APPR only where they apply, plus the Montreal Convention on international trips.
+- F-1 pre-flight: passport valid 6 months past return, I-20 travel signature within 12 months (6 on OPT), visa renewals abroad (2025 rules: apply in your country of nationality or residence, most renewals need an interview).
+- Elf never invents flight numbers or rights. The claim email keeps [brackets] for the student to fill in. Free-text users get asked once for their airline if it's missing.
+- Extra JSON keys in disruption replies: `problem_type`, `minutes_to_connect`. Optional request keys: `final_destination`, `date`, `single_ticket`, `opt`.
 
 ## Credits
 
