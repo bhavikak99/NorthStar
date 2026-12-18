@@ -483,12 +483,65 @@ def smalltalk_reply(text: str) -> str | None:
     return None
 
 
+# --------------------------------------------------------------------------
+# 0. Privacy: redact personal data before it goes to the AI or other agents
+# --------------------------------------------------------------------------
+
+REDACTOR_TIMEOUT = float(os.getenv("REDACTOR_TIMEOUT", "8"))
+PII_PATTERNS = {
+    "email": r"[\w.+-]+@[\w-]+\.[\w.]+",
+    "SSN": r"\b\d{3}-\d{2}-\d{4}\b",
+    "SEVIS/I-20 number": r"\bN\d{10}\b",
+    "phone": r"(?<!\w)(\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b",
+    "passport/visa number": r"\b(?=[A-Z0-9]*\d)[A-Z]{1,2}\d{6,9}\b",
+    "street address": r"\b\d{1,5}\s+(?:[A-Z][a-z]+\s){1,3}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Dr|Drive|Ln|Lane|Way|Ct|Court)\b\.?",
+}
+
+
+def find_pii(text: str) -> list[str]:
+    return [kind for kind, pat in PII_PATTERNS.items() if re.search(pat, text)]
+
+
+def local_redact(text: str) -> str:
+    for kind, pat in PII_PATTERNS.items():
+        text = re.sub(pat, f"[{kind} removed]", text)
+    return text
+
+
+def redactor_text(reply: str) -> str:
+    """The bought Redactor replies with redacted text plus a list of what it removed:
+    keep only the redacted text."""
+    reply = re.split(r"(?im)^\W*(removed|redacted items|items removed|what i removed)\b", reply)[0]
+    reply = re.sub(r"(?im)^\W*redacted( text)?\W*:?\s*", "", reply)
+    return reply.strip()
+
+
+async def redact(ctx: Context, text: str, trace: list, used: list) -> str:
+    kinds = find_pii(text)
+    if not kinds:
+        return text
+    if slots.get("redactor"):
+        reply, entry = await caller.call_role(ctx, slots, "redactor", text, trace,
+                                              expect_json=False, timeout=REDACTOR_TIMEOUT)
+        if reply and redactor_text(reply):
+            cleaned = redactor_text(reply)
+            if find_pii(cleaned):  # belt and braces: anything it missed, we remove locally
+                cleaned = local_redact(cleaned)
+            used.append(entry)
+            trace.append(f"privacy: removed {', '.join(kinds)} before sharing (Redactor)")
+            return cleaned
+    trace.append(f"privacy: removed {', '.join(kinds)} before sharing (NorthStar's own rules)")
+    return local_redact(text)
+
+
 async def run_pipeline(ctx: Context, text: str, language_override: str = "") -> tuple[str, list]:
     t0 = time.monotonic()
     trace: list[str] = []
     quick = smalltalk_reply(text)
     if quick:
         return quick, ["intent=smalltalk (answered directly, no helper agents)"]
+    redact_used: list = []
+    text = await redact(ctx, text, trace, redact_used)  # before the AI or any other agent sees it
     info = await understand(text)
     info["raw"] = text
     if language_override:
@@ -498,7 +551,7 @@ async def run_pipeline(ctx: Context, text: str, language_override: str = "") -> 
     trace.append(f"intent={info['intent']} place={info.get('place') or '-'} language={info.get('language', 'en')}")
     res = await gather(ctx, info, trace)
     answer = await compose(info, res, text, trace)
-    used = list(res["used"])
+    used = redact_used + list(res["used"])
     answer = await translate(ctx, answer, info.get("language", "en"), trace, used)
     trace.append(f"total {time.monotonic() - t0:.1f}s")
     return f"{answer}\n\n{credits_line(used)}", trace
@@ -520,7 +573,7 @@ async def handle_request(ctx: Context, sender: str, text: str):
     if text.strip().lower() in {"trace", "show trace", "/trace"}:
         trace = last_trace.get(sender)
         reply = format_trace(trace) if trace else "No trace yet. Ask me something first."
-        await ctx.send(sender, make_text_message(reply))
+        await ctx.send(sender, make_text_message(reply, end_session=False))
         return
 
     try:
@@ -532,7 +585,8 @@ async def handle_request(ctx: Context, sender: str, text: str):
     ctx.logger.info(format_trace(trace))
     if DEMO_MODE:
         reply += "\n\n" + format_trace(trace)
-    await ctx.send(sender, make_text_message(reply))
+    # end_session=False keeps the chat open, so the student can type a follow-up in Agentverse/ASI:One
+    await ctx.send(sender, make_text_message(reply, end_session=False))
 
 
 # --------------------------------------------------------------------------

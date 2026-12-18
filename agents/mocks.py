@@ -110,6 +110,10 @@ def build_mock(name: str, kind: str, dead: bool = False, **agent_kwargs) -> Agen
             await ctx.send(sender, make_json_message(jingle_reply(req or {"action": "ask", "place": text})))
         elif kind == "elf":
             await ctx.send(sender, make_json_message(elf_reply(req or {"action": "disruption"})))
+        elif kind == "redactor":
+            import re as _re
+            red = _re.sub(r"\b[A-Z]\d{7}\b", "[PASSPORT]", text)
+            await ctx.send(sender, make_text_message(f"Redacted text: {red}\n\nRemoved items:\n- passport number (mock)"))
         elif kind == "weather":
             await ctx.send(sender, make_text_message("Chicago: -3°C, light snow, wind 20 km/h. (mock weather)"))
         elif kind == "travel":
