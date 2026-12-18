@@ -28,7 +28,7 @@ TIMEOUT = float(os.getenv("LLM_TIMEOUT", "20"))
 # Backup provider: AIsa (sponsor, https://aisa.one), one OpenAI-compatible API
 # for 100+ models. Used only when ASI:One fails or has no key.
 AISA_BASE_URL = os.getenv("AISA_BASE_URL", "https://api.aisa.one/v1")
-AISA_MODEL = os.getenv("AISA_MODEL", "gpt-4o-mini")
+AISA_MODEL = os.getenv("AISA_MODEL", "gpt-4.1-mini")
 
 _clients: dict = {}
 
