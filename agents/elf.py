@@ -20,7 +20,6 @@ from uagents import Agent, Context, Protocol
 from uagents_core.contrib.protocols.chat import ChatAcknowledgement, ChatMessage, chat_protocol_spec
 
 from common import llm
-from common.flights import flights_text, live_flights
 from common.chat import get_text, make_ack, make_json_message, make_text_message, parse_json
 from common.smalltalk import smalltalk_reply
 from knowledge.airports import AIRPORTS, city_index, label
@@ -101,29 +100,6 @@ def disruption(req: dict) -> dict:
         "problem_type": kind,
         "minutes_to_connect": gap,
     }
-
-
-def rebook_route(req: dict, kind: str) -> tuple[str, str] | None:
-    """Where the student needs a new flight from and to, or None if a new flight won't help."""
-    frm, to = (req.get("from") or "").upper(), (req.get("to") or "").upper()
-    final = (req.get("final_destination") or "").upper()
-    if kind == "missed_connection" and to and final:
-        return to, final          # stuck at the connection airport
-    if kind in ("cancellation", "bumped") and frm and (final or to):
-        return frm, final or to   # flight from here never left
-    return None
-
-
-async def disruption_live(req: dict, timeout: float = 12) -> dict:
-    """disruption() plus live seats on sale today from AIsa's flight search (sponsor), when it helps."""
-    res = disruption(req)
-    route = rebook_route(req, res["problem_type"])
-    if route:
-        day = req.get("date") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(req.get("date") or "")) else None
-        options = await live_flights(*route, day, timeout=timeout)
-        if options:
-            res["live_flights"] = options
-    return res
 
 
 # ---------------------------------------------------------------- free-text understanding
@@ -231,7 +207,6 @@ def disruption_text(res: dict, facts: dict) -> str:
         head += f" You had {gap} min to connect, so treat the connection as missed and act now."
     parts = [head,
              "**Do this now**\n" + "\n".join(f"{i}. {x}" for i, x in enumerate(res["rebooking"], 1)),
-             *([flights_text(res["live_flights"])] if res.get("live_flights") else []),
              "**Your rights**\n" + "\n".join(f"• {x}" for x in res["rights"]),
              "**Next steps**\n" + "\n".join(f"• {x}" for x in res["next_steps"]),
              "**Claim email (fill in the [brackets] and send it yourself)**\n" + res["claim_draft"],
@@ -266,7 +241,7 @@ async def answer_human(ctx: Context, user: str, text: str):
         facts.update({k: v for k, v in new.items() if v and k not in ("problem", "international")})
         if not facts.get("airline") and text.strip():
             facts["airline"] = text.strip().title()[:40]
-        await ctx.send(user, make_text_message(disruption_text(await disruption_live(facts), facts)))
+        await ctx.send(user, make_text_message(disruption_text(disruption(facts), facts)))
         return
     if is_preflight(text):
         req = parse_preflight_text(text)
@@ -279,7 +254,7 @@ async def answer_human(ctx: Context, user: str, text: str):
         hint = f" You've got {gap} min, so start walking to the transfer desk while you answer." if gap is not None else ""
         await ctx.send(user, make_text_message(f"🦌 I'm on it. Which airline are you flying?{hint}", end_session=False))
         return
-    await ctx.send(user, make_text_message(disruption_text(await disruption_live(facts), facts)))
+    await ctx.send(user, make_text_message(disruption_text(disruption(facts), facts)))
 
 
 RUDOLPH_INTRO = """Hi, I'm Rudolph 🦌 I help international students when holiday travel breaks:
@@ -299,7 +274,7 @@ async def on_chat(ctx: Context, sender: str, msg: ChatMessage):
     if req is not None:  # agent-to-agent: JSON only, no prose
         action = req.get("action")
         try:
-            res = await disruption_live(req, timeout=8) if action == "disruption" else preflight(req) if action == "preflight" else \
+            res = disruption(req) if action == "disruption" else preflight(req) if action == "preflight" else \
                 {"error": "unknown action; use 'disruption' or 'preflight'"}
         except Exception as e:  # never leave a caller hanging
             ctx.logger.exception("elf failed")
