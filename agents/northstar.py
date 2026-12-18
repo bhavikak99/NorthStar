@@ -274,13 +274,9 @@ async def gather(ctx: Context, info: dict, trace: list) -> dict:
                                      "question": info.get("question", "")}, True)
 
     # Grandma Cocoa (bought): a warm one-liner for new tips and holiday/etiquette questions
-    if slots.get("cocoa"):
-        if intent == "report_tip":
-            jobs["cocoa"] = ("cocoa", f"A student just shared this tip to help other international students: "
-                                      f"{info.get('tip') or info.get('raw', '')}", False, COCOA_TIMEOUT)
-        elif intent in ("ask_place", "general"):
-            jobs["cocoa"] = ("cocoa", f"An international student far from home over the holidays asked: "
-                                      f"{info.get('raw') or info.get('question', '')}", False, COCOA_TIMEOUT)
+    if slots.get("cocoa") and intent in ("report_tip", "ask_place", "general"):
+        # Cocoa Critic reviews marketplace agents, so she reviews the agent that answers: Jingle
+        jobs["cocoa"] = ("cocoa", "Quote only: Jingle", False, COCOA_TIMEOUT)
 
     names = list(jobs)
     results = await asyncio.gather(*[
@@ -318,17 +314,27 @@ def cocoa_quote(reply) -> str:
         quote = re.split(r"\s+[-–—]+\s*grandma", m.group(1), flags=re.I)[0]
         quote = quote.strip().strip('"“”*_ ').strip()
         if quote:
-            return quote[:200]
+            return trim_sentences(quote)
     # No Quote line: take the first sentences, skipping markdown and labels like "Marshmallows: 4/5"
     plain = re.sub(r"[*_#>`]+", "", text)
     plain = re.sub(r"(?im)^\s*(marshmallows|rating|score)\b.*$", "", plain)
     plain = re.sub(r"(?im)^\s*[A-Za-z ]{2,20}:\s*", "", plain)  # drop "Proud of:" style labels
     plain = re.sub(r"\s+", " ", plain).strip().strip('"“”')
     sentences = re.split(r"(?<=[.!?])\s+", plain)
-    out = " ".join(sentences[:2]).strip()
-    if len(out) > 200:
-        out = out[:197].rsplit(" ", 1)[0] + "…"
-    return out
+    return trim_sentences(" ".join(sentences[:2]))
+
+
+def trim_sentences(text: str, limit: int = 220) -> str:
+    """Shorten to whole sentences that fit in `limit` characters (never cut mid-sentence)."""
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    out = ""
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        if len(out) + len(sentence) + 1 > limit:
+            break
+        out = f"{out} {sentence}".strip()
+    return out or text.split(". ")[0].rstrip(".") + "."
 
 
 # --------------------------------------------------------------------------
