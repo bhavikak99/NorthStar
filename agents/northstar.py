@@ -256,6 +256,14 @@ Write ONE answer from the helper agents' results below. Rules:
 - Do not add a credits line; it is added later."""
 
 
+FALLBACK_SYSTEM = """You are NorthStar, a warm, practical guide for international students in their first American winter.
+Your helper agents are offline, so answer from general knowledge only. Rules:
+- Under 150 words. Lead with what to do right now.
+- Do NOT say "reported by students" and do NOT invent student tips, reports or statistics.
+- Do NOT claim specific legal rights or compensation. Say to confirm with the airline or official sources.
+- Do not add a credits line."""
+
+
 def _bullets(items, limit=5):
     lines = []
     for item in (items or [])[:limit]:
@@ -306,10 +314,10 @@ def template_answer(info: dict, res: dict) -> str:
 async def compose(info: dict, res: dict, text: str, trace: list) -> str:
     helper_results = {k: v for k, v in res.items() if k != "used" and v}
     if not helper_results:
-        own = await ask(
-            f"Student message: {text}", system=COMPOSE_SYSTEM + "\nNo helper results are available.",
-            fallback=None)
+        own = await ask(f"Student message: {text}", system=FALLBACK_SYSTEM, fallback=None)
         if own:
+            # Never claim crowd tips we don't have: drop any line that says "reported by students".
+            own = re.sub(r"(?im)^.*reported by students.*\n?", "", own).strip()
             trace.append("no helper agent answered; NorthStar answered with its own LLM")
             return own + "\n\n(My helper agents were unreachable, so this is general advice from NorthStar.)"
         trace.append("no helper agent answered and the LLM is down; sent a safe canned answer")
