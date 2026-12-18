@@ -179,7 +179,18 @@ async def understand(text: str) -> dict:
     for key, value in backup.items():
         if not info.get(key) and value:
             info[key] = value
+    # A trip with nothing gone wrong is a pre-flight check, not a disruption.
+    if info["intent"] == "travel_problem" and not PROBLEM_WORDS.search(text):
+        info["intent"] = "preflight"
+        for key, value in rule_based_understanding(text).items():
+            if key not in ("intent", "language") and value and not info.get(key):
+                info[key] = value
     return info
+
+
+PROBLEM_WORDS = re.compile(
+    r"missed|miss my|cancel|delay|late|stranded|stuck|connection|landed|lost|overbooked|bumped|diverted|"
+    r"broke|rebook|refund|compensation|claim|denied boarding|no show|didn'?t make", re.I)
 
 
 # --------------------------------------------------------------------------
@@ -407,7 +418,7 @@ async def compose(info: dict, res: dict, text: str, trace: list) -> str:
         answer = answer.rstrip() + "\n\n" + tips_block
     # Keep the claim draft word for word: it's what the student will send.
     claim = (res.get("elf") or {}).get("claim_draft")
-    if claim and claim[:40] not in answer:
+    if claim and info["intent"] == "travel_problem" and claim[:40] not in answer:
         answer += "\n\nClaim email draft (you send it):\n\n" + claim
     return answer
 
@@ -487,12 +498,12 @@ def smalltalk_reply(text: str) -> str | None:
 # 0. Privacy: redact personal data before it goes to the AI or other agents
 # --------------------------------------------------------------------------
 
-REDACTOR_TIMEOUT = float(os.getenv("REDACTOR_TIMEOUT", "8"))
+REDACTOR_TIMEOUT = float(os.getenv("REDACTOR_TIMEOUT", "12"))
 PII_PATTERNS = {
-    "email": r"[\w.+-]+@[\w-]+\.[\w.]+",
+    "email address": r"[\w.+-]+@[\w-]+\.[\w.]+",
     "SSN": r"\b\d{3}-\d{2}-\d{4}\b",
     "SEVIS/I-20 number": r"\bN\d{10}\b",
-    "phone": r"(?<!\w)(\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b",
+    "phone number": r"(?<!\w)(\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b",
     "passport/visa number": r"\b(?=[A-Z0-9]*\d)[A-Z]{1,2}\d{6,9}\b",
     "street address": r"\b\d{1,5}\s+(?:[A-Z][a-z]+\s){1,3}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Dr|Drive|Ln|Lane|Way|Ct|Court)\b\.?",
 }
@@ -509,29 +520,48 @@ def local_redact(text: str) -> str:
 
 
 def redactor_text(reply: str) -> str:
-    """The bought Redactor replies with redacted text plus a list of what it removed:
-    keep only the redacted text."""
-    reply = re.split(r"(?im)^\W*(removed|redacted items|items removed|what i removed)\b", reply)[0]
-    reply = re.sub(r"(?im)^\W*redacted( text)?\W*:?\s*", "", reply)
-    return reply.strip()
+    """The bought Redactor replies with redacted text plus a list of what it removed.
+    Keep the redacted text, whatever order the two parts come in."""
+    reply = (reply or "").strip()
+    labelled = re.search(r"(?is)redacted(?: text| message| version)?\s*[:\-]\s*(.+?)(?:\n\s*\n|\n\W*(?:removed|items)\b|$)", reply)
+    if labelled and labelled.group(1).strip():
+        return labelled.group(1).strip().strip('"')
+    before_list = re.split(r"(?im)^\W*(removed|redacted items|items removed|what i removed)\b", reply)[0].strip()
+    if before_list:
+        return before_list
+    # List came first: use the paragraph that holds placeholders like [REDACTED] / [PHONE]
+    paras = [p.strip() for p in re.split(r"\n\s*\n", reply) if p.strip()]
+    marked = [p for p in paras if re.search(r"\[[A-Z_ /-]+\]|redacted", p, re.I) and not re.match(r"(?i)\W*(removed|items)", p)]
+    return (marked or paras or [reply])[-1]
 
 
-async def redact(ctx: Context, text: str, trace: list, used: list) -> str:
+async def redact(ctx: Context, text: str, trace: list, used: list, removed: list) -> str:
     kinds = find_pii(text)
     if not kinds:
         return text
     if slots.get("redactor"):
         reply, entry = await caller.call_role(ctx, slots, "redactor", text, trace,
                                               expect_json=False, timeout=REDACTOR_TIMEOUT)
-        if reply and redactor_text(reply):
-            cleaned = redactor_text(reply)
+        if reply:
+            ctx.logger.info(f"Redactor raw reply: {reply[:200]!r}")
+            cleaned = redactor_text(reply) or text
             if find_pii(cleaned):  # belt and braces: anything it missed, we remove locally
                 cleaned = local_redact(cleaned)
             used.append(entry)
             trace.append(f"privacy: removed {', '.join(kinds)} before sharing (Redactor)")
+            removed.extend(kinds)
             return cleaned
     trace.append(f"privacy: removed {', '.join(kinds)} before sharing (NorthStar's own rules)")
+    removed.extend(kinds)
     return local_redact(text)
+
+
+def privacy_line(removed: list, by_redactor: bool) -> str:
+    if not removed:
+        return ""
+    items = " and ".join([", ".join(removed[:-1]), removed[-1]] if len(removed) > 1 else removed)
+    who = " (with Need-to-Know Redactor)" if by_redactor else ""
+    return f"🔒 I removed your {items} before sharing your message with other agents{who}."
 
 
 async def run_pipeline(ctx: Context, text: str, language_override: str = "") -> tuple[str, list]:
@@ -541,7 +571,8 @@ async def run_pipeline(ctx: Context, text: str, language_override: str = "") -> 
     if quick:
         return quick, ["intent=smalltalk (answered directly, no helper agents)"]
     redact_used: list = []
-    text = await redact(ctx, text, trace, redact_used)  # before the AI or any other agent sees it
+    removed: list = []
+    text = await redact(ctx, text, trace, redact_used, removed)  # before the AI or any other agent sees it
     info = await understand(text)
     info["raw"] = text
     if language_override:
@@ -552,6 +583,9 @@ async def run_pipeline(ctx: Context, text: str, language_override: str = "") -> 
     res = await gather(ctx, info, trace)
     answer = await compose(info, res, text, trace)
     used = redact_used + list(res["used"])
+    note = privacy_line(removed, bool(redact_used))
+    if note:
+        answer = f"{note}\n\n{answer}"
     answer = await translate(ctx, answer, info.get("language", "en"), trace, used)
     trace.append(f"total {time.monotonic() - t0:.1f}s")
     return f"{answer}\n\n{credits_line(used)}", trace
