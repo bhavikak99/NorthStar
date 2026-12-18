@@ -51,7 +51,7 @@
     {
       "address": "env:KINGMAKER_ADDRESS",
       "name": "Kingmaker Scout",
-      "creator": "SELLER-NAME (edit in slots.json)"
+      "creator": "the Kingmaker team"
     }
   ]
 }
