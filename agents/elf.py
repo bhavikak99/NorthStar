@@ -21,6 +21,7 @@ from uagents_core.contrib.protocols.chat import ChatAcknowledgement, ChatMessage
 
 from common import llm
 from common.chat import get_text, make_ack, make_json_message, make_text_message, parse_json
+from common.smalltalk import smalltalk_reply
 from knowledge.airports import AIRPORTS, city_index, label
 from knowledge.destinations import DEST
 from knowledge.intl_rights import assess
@@ -256,6 +257,15 @@ async def answer_human(ctx: Context, user: str, text: str):
     await ctx.send(user, make_text_message(disruption_text(disruption(facts), facts)))
 
 
+RUDOLPH_INTRO = """Hi, I'm Rudolph 🦌 I help international students when holiday travel breaks:
+- ✈️ missed connection, cancelled or delayed flight, lost bag: what you can ask the airline for and how to rebook
+- ✉️ a ready-to-send claim email (you send it)
+- 🧳 a pre-flight check for F-1/J-1 students flying home (passport, I-20 travel signature, visa)
+
+Try: "Landed 8:15, connection was 8:20, United at ORD" or "Flying home to India Dec 20 from SFO, I'm on F-1."
+Guidance only, not legal advice."""
+
+
 @chat_proto.on_message(ChatMessage)
 async def on_chat(ctx: Context, sender: str, msg: ChatMessage):
     await ctx.send(sender, make_ack(msg))
@@ -270,6 +280,10 @@ async def on_chat(ctx: Context, sender: str, msg: ChatMessage):
             ctx.logger.exception("elf failed")
             res = {"error": f"elf failed: {e.__class__.__name__}", "disclaimer": DISCLAIMER}
         await ctx.send(sender, make_json_message(res))
+        return
+    quick = smalltalk_reply(text, RUDOLPH_INTRO) if text else None
+    if quick:  # a human said hi / asked what Rudolph does: short intro
+        await ctx.send(sender, make_text_message(quick))
         return
     if text:
         task = asyncio.create_task(answer_human(ctx, sender, text))

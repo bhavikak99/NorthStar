@@ -26,6 +26,7 @@ from uagents_core.contrib.protocols.chat import ChatAcknowledgement, ChatMessage
 
 from common import llm
 from common.chat import get_text, make_ack, make_json_message, make_text_message, parse_json
+from common.smalltalk import smalltalk_reply
 
 ROOT = Path(__file__).resolve().parent.parent
 TIPS_PATH = Path(os.getenv("TIPS_FILE") or ROOT / "data" / "tips.json")
@@ -281,11 +282,24 @@ async def handle(ctx: Context, sender: str, text: str):
                        else make_text_message("🔔 Sorry, something went wrong. Please try again."))
 
 
+JINGLE_INTRO = """Hi, I'm Jingle 🔔 I warn international students about the unwritten rules nobody tells you, using tips from students who've been there:
+- 🛍️ stores (fitting rooms, receipt checks, bags)
+- ✈️ airports (re-checking bags, security lines)
+- 🎄 holidays (tipping, Secret Santa, host-family dinners)
+
+Ask: "Going to TJ Maxx tonight, anything I should know?"
+Or share one: "Tip: at Trader Joe's, bags cost money.\""""
+
+
 @chat_proto.on_message(ChatMessage)
 async def on_chat(ctx: Context, sender: str, msg: ChatMessage):
     await ctx.send(sender, make_ack(msg))
     text = get_text(msg)
     if not text:
+        return
+    quick = None if parse_json(text) is not None else smalltalk_reply(text, JINGLE_INTRO)
+    if quick:  # a human said hi / asked what Jingle does: short intro, no LLM
+        await ctx.send(sender, make_text_message(quick))
         return
     task = asyncio.create_task(handle(ctx, sender, text))  # LLM calls must not block the handler
     _tasks.add(task)
