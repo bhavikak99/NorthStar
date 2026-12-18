@@ -114,6 +114,10 @@ def build_mock(name: str, kind: str, dead: bool = False, **agent_kwargs) -> Agen
             import re as _re
             red = _re.sub(r"\b[A-Z]\d{7}\b", "[PASSPORT]", text)
             await ctx.send(sender, make_text_message(f"Redacted text: {red}\n\nRemoved items:\n- passport number (mock)"))
+        elif kind == "cocoa":
+            await ctx.send(sender, make_text_message(
+                "Proud of: sharing so others don't stumble.\nGentle nudge: wear a scarf.\nMarshmallows: 5/5\n"
+                'Quote: "Kindness is the warmest coat, sweetheart." — Grandma Cocoa (mock)'))
         elif kind == "weather":
             await ctx.send(sender, make_text_message("Chicago: -3°C, light snow, wind 20 km/h. (mock weather)"))
         elif kind == "travel":

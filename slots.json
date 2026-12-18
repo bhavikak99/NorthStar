@@ -21,13 +21,6 @@
       "creator": "dbakhru"
     }
   ],
-  "travel": [
-    {
-      "address": "env:ROAMIE_ADDRESS",
-      "name": "Roamie",
-      "creator": "sharanya36"
-    }
-  ],
   "translator": [
     {
       "address": "env:TRANSLATOR_ADDRESS",
@@ -45,6 +38,13 @@
       "address": "env:REDACTOR_ADDRESS",
       "name": "Need-to-Know Redactor",
       "creator": "nianniaw"
+    }
+  ],
+  "cocoa": [
+    {
+      "address": "env:COCOA_ADDRESS",
+      "name": "Cocoa Critic",
+      "creator": "AVemmos"
     }
   ]
 }

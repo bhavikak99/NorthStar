@@ -179,30 +179,46 @@ async def understand(text: str) -> dict:
     for key, value in backup.items():
         if not info.get(key) and value:
             info[key] = value
+    # A trip with nothing gone wrong is a pre-flight check, not a disruption.
+    if info["intent"] == "travel_problem" and not PROBLEM_WORDS.search(text):
+        info["intent"] = "preflight"
+        for key, value in rule_based_understanding(text).items():
+            if key not in ("intent", "language") and value and not info.get(key):
+                info[key] = value
     return info
+
+
+PROBLEM_WORDS = re.compile(
+    r"missed|miss my|cancel|delay|late|stranded|stuck|connection|landed|lost|overbooked|bumped|diverted|"
+    r"broke|rebook|refund|compensation|claim|denied boarding|no show|didn'?t make", re.I)
 
 
 # --------------------------------------------------------------------------
 # 2. Gather answers from the helper agents (in parallel, with failover)
 # --------------------------------------------------------------------------
 
+def _str(value) -> str:
+    """Text fields must be text: the LLM sometimes returns true/false/null for them."""
+    return value.strip() if isinstance(value, str) else ""
+
+
 def disruption_payload(info: dict) -> dict:
     return {
         "action": "disruption",
-        "airline": info.get("airline", ""), "flight": info.get("flight", ""),
-        "from": info.get("from", ""), "to": info.get("to", ""),
-        "connection_flight": info.get("connection_flight", ""),
-        "problem": info.get("problem", "") or "missed connection",
-        "landed": info.get("landed", ""), "connection_departs": info.get("connection_departs", ""),
-        "international": bool(info.get("international", False)),
+        "airline": _str(info.get("airline")), "flight": _str(info.get("flight")),
+        "from": _str(info.get("from")), "to": _str(info.get("to")),
+        "connection_flight": _str(info.get("connection_flight")),
+        "problem": _str(info.get("problem")) or "missed connection",
+        "landed": _str(info.get("landed")), "connection_departs": _str(info.get("connection_departs")),
+        "international": info.get("international") is True,
     }
 
 
 def preflight_payload(info: dict) -> dict:
     return {
-        "action": "preflight", "date": info.get("date", ""), "from": info.get("from", ""),
-        "destination_country": info.get("destination_country", ""),
-        "visa": info.get("visa", "") or "F-1",
+        "action": "preflight", "date": _str(info.get("date")), "from": _str(info.get("from")),
+        "destination_country": _str(info.get("destination_country")),
+        "visa": _str(info.get("visa")) or "F-1",
         "returning_to_us": info.get("returning_to_us", True) is not False,
     }
 
@@ -257,17 +273,47 @@ async def gather(ctx: Context, info: dict, trace: list) -> dict:
         jobs["jingle"] = ("jingle", {"action": "ask", "place": place or "holiday",
                                      "question": info.get("question", "")}, True)
 
+    # Grandma Cocoa (bought): a warm one-liner for new tips and holiday/etiquette questions
+    if slots.get("cocoa"):
+        if intent == "report_tip":
+            jobs["cocoa"] = ("cocoa", f"A student just shared this tip to help other international students: "
+                                      f"{info.get('tip') or info.get('raw', '')}", False, COCOA_TIMEOUT)
+        elif intent in ("ask_place", "general"):
+            jobs["cocoa"] = ("cocoa", f"An international student far from home over the holidays asked: "
+                                      f"{info.get('raw') or info.get('question', '')}", False, COCOA_TIMEOUT)
+
     names = list(jobs)
     results = await asyncio.gather(*[
-        caller.call_role(ctx, slots, role, payload, trace, expect_json=expect_json, timeout=AGENT_TIMEOUT)
-        for role, payload, expect_json in jobs.values()
+        caller.call_role(ctx, slots, job[0], job[1], trace, expect_json=job[2],
+                         timeout=job[3] if len(job) > 3 else AGENT_TIMEOUT)
+        for job in jobs.values()
     ])
     out = {"used": []}
     for name, (reply, entry) in zip(names, results):
+        if name == "cocoa":
+            quote = cocoa_quote(reply)
+            if quote:  # credit Cocoa only when we actually use its words
+                out["cocoa"] = quote
+                out["used"].append(entry)
+            continue
         out[name] = reply
         if entry:
             out["used"].append(entry)
     return out
+
+
+COCOA_TIMEOUT = float(os.getenv("COCOA_TIMEOUT", "25"))
+
+
+def cocoa_quote(reply) -> str:
+    """Take only the 'Quote: "..."' line from Cocoa Critic's reply."""
+    if not reply:
+        return ""
+    m = re.search(r"(?im)^\W*quote\W*:\s*(.+)$", str(reply))
+    if not m:
+        return ""
+    quote = re.split(r"\s+[-–—]+\s*grandma", m.group(1), flags=re.I)[0]
+    return quote.strip().strip('"“”*_ ').strip()
 
 
 # --------------------------------------------------------------------------
@@ -376,7 +422,7 @@ def clean_label(text: str) -> str:
 
 
 async def compose(info: dict, res: dict, text: str, trace: list) -> str:
-    helper_results = {k: v for k, v in res.items() if k != "used" and v}
+    helper_results = {k: v for k, v in res.items() if k not in ("used", "cocoa") and v}
     if not helper_results:
         own = await ask(f"Student message: {text}", system=FALLBACK_SYSTEM, fallback=None)
         if own:
@@ -407,7 +453,7 @@ async def compose(info: dict, res: dict, text: str, trace: list) -> str:
         answer = answer.rstrip() + "\n\n" + tips_block
     # Keep the claim draft word for word: it's what the student will send.
     claim = (res.get("elf") or {}).get("claim_draft")
-    if claim and claim[:40] not in answer:
+    if claim and info["intent"] == "travel_problem" and claim[:40] not in answer:
         answer += "\n\nClaim email draft (you send it):\n\n" + claim
     return answer
 
@@ -487,12 +533,12 @@ def smalltalk_reply(text: str) -> str | None:
 # 0. Privacy: redact personal data before it goes to the AI or other agents
 # --------------------------------------------------------------------------
 
-REDACTOR_TIMEOUT = float(os.getenv("REDACTOR_TIMEOUT", "8"))
+REDACTOR_TIMEOUT = float(os.getenv("REDACTOR_TIMEOUT", "12"))
 PII_PATTERNS = {
-    "email": r"[\w.+-]+@[\w-]+\.[\w.]+",
+    "email address": r"[\w.+-]+@[\w-]+\.[\w.]+",
     "SSN": r"\b\d{3}-\d{2}-\d{4}\b",
     "SEVIS/I-20 number": r"\bN\d{10}\b",
-    "phone": r"(?<!\w)(\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b",
+    "phone number": r"(?<!\w)(\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b",
     "passport/visa number": r"\b(?=[A-Z0-9]*\d)[A-Z]{1,2}\d{6,9}\b",
     "street address": r"\b\d{1,5}\s+(?:[A-Z][a-z]+\s){1,3}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Dr|Drive|Ln|Lane|Way|Ct|Court)\b\.?",
 }
@@ -509,29 +555,48 @@ def local_redact(text: str) -> str:
 
 
 def redactor_text(reply: str) -> str:
-    """The bought Redactor replies with redacted text plus a list of what it removed:
-    keep only the redacted text."""
-    reply = re.split(r"(?im)^\W*(removed|redacted items|items removed|what i removed)\b", reply)[0]
-    reply = re.sub(r"(?im)^\W*redacted( text)?\W*:?\s*", "", reply)
-    return reply.strip()
+    """The bought Redactor replies with redacted text plus a list of what it removed.
+    Keep the redacted text, whatever order the two parts come in."""
+    reply = (reply or "").strip()
+    labelled = re.search(r"(?is)redacted(?: text| message| version)?\s*[:\-]\s*(.+?)(?:\n\s*\n|\n\W*(?:removed|items)\b|$)", reply)
+    if labelled and labelled.group(1).strip():
+        return labelled.group(1).strip().strip('"')
+    before_list = re.split(r"(?im)^\W*(removed|redacted items|items removed|what i removed)\b", reply)[0].strip()
+    if before_list:
+        return before_list
+    # List came first: use the paragraph that holds placeholders like [REDACTED] / [PHONE]
+    paras = [p.strip() for p in re.split(r"\n\s*\n", reply) if p.strip()]
+    marked = [p for p in paras if re.search(r"\[[A-Z_ /-]+\]|redacted", p, re.I) and not re.match(r"(?i)\W*(removed|items)", p)]
+    return (marked or paras or [reply])[-1]
 
 
-async def redact(ctx: Context, text: str, trace: list, used: list) -> str:
+async def redact(ctx: Context, text: str, trace: list, used: list, removed: list) -> str:
     kinds = find_pii(text)
     if not kinds:
         return text
     if slots.get("redactor"):
         reply, entry = await caller.call_role(ctx, slots, "redactor", text, trace,
                                               expect_json=False, timeout=REDACTOR_TIMEOUT)
-        if reply and redactor_text(reply):
-            cleaned = redactor_text(reply)
+        if reply:
+            ctx.logger.info(f"Redactor raw reply: {reply[:200]!r}")
+            cleaned = redactor_text(reply) or text
             if find_pii(cleaned):  # belt and braces: anything it missed, we remove locally
                 cleaned = local_redact(cleaned)
             used.append(entry)
             trace.append(f"privacy: removed {', '.join(kinds)} before sharing (Redactor)")
+            removed.extend(kinds)
             return cleaned
     trace.append(f"privacy: removed {', '.join(kinds)} before sharing (NorthStar's own rules)")
+    removed.extend(kinds)
     return local_redact(text)
+
+
+def privacy_line(removed: list, by_redactor: bool) -> str:
+    if not removed:
+        return ""
+    items = " and ".join([", ".join(removed[:-1]), removed[-1]] if len(removed) > 1 else removed)
+    who = " (with Need-to-Know Redactor)" if by_redactor else ""
+    return f"🔒 I removed your {items} before sharing your message with other agents{who}."
 
 
 async def run_pipeline(ctx: Context, text: str, language_override: str = "") -> tuple[str, list]:
@@ -541,7 +606,8 @@ async def run_pipeline(ctx: Context, text: str, language_override: str = "") -> 
     if quick:
         return quick, ["intent=smalltalk (answered directly, no helper agents)"]
     redact_used: list = []
-    text = await redact(ctx, text, trace, redact_used)  # before the AI or any other agent sees it
+    removed: list = []
+    text = await redact(ctx, text, trace, redact_used, removed)  # before the AI or any other agent sees it
     info = await understand(text)
     info["raw"] = text
     if language_override:
@@ -551,7 +617,12 @@ async def run_pipeline(ctx: Context, text: str, language_override: str = "") -> 
     trace.append(f"intent={info['intent']} place={info.get('place') or '-'} language={info.get('language', 'en')}")
     res = await gather(ctx, info, trace)
     answer = await compose(info, res, text, trace)
+    if res.get("cocoa"):
+        answer += f"\n\n🍫 Grandma Cocoa says: “{res['cocoa']}”"
     used = redact_used + list(res["used"])
+    note = privacy_line(removed, bool(redact_used))
+    if note:
+        answer = f"{note}\n\n{answer}"
     answer = await translate(ctx, answer, info.get("language", "en"), trace, used)
     trace.append(f"total {time.monotonic() - t0:.1f}s")
     return f"{answer}\n\n{credits_line(used)}", trace
