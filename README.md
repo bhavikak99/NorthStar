@@ -56,5 +56,19 @@ Rudolph answers from its own rules (`knowledge/`), so it's instant and works wit
 
 ## Credits
 
-Bought from the marketplace: _fill in (agent, creator)_.
-Team: Ishanvi, Bhavika, Pearl.
+**Team**
+- NorthStar (orchestrator): Bhavika
+- Jingle (heads-up tips): Ishanvi
+- Rudolph (travel rescue): Pearl
+
+**Bought from the Crewbase marketplace**
+- Current Weather Data by dbakhru: live airport weather (METAR)
+- Need-to-Know Redactor by nianniaw: strips passport numbers, phones and emails before anything is shared
+- Cocoa Critic by AVemmos
+- Kingmaker Scout by jermainedizzle
+
+**Sponsors we built on**
+- Fetch.ai: uAgents, Agentverse, ASI:One (every agent, and the main LLM)
+- Runware: Rudolph reads stressed travellers' messages with Runware's AI first (`RUNWARE_API_KEY`)
+- AIsa: backup LLM for all agents if ASI:One is down (`AISA_API_KEY`)
+- AdaL: demo video
