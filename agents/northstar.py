@@ -305,23 +305,30 @@ COCOA_TIMEOUT = float(os.getenv("COCOA_TIMEOUT", "25"))
 
 def cocoa_quote(reply) -> str:
     """Grandma Cocoa's warm line: her 'Quote:' line if there is one, otherwise her first
-    1-2 sentences (about 200 characters max)."""
+    1-2 sentences. Returns "" (line skipped) if nothing clean is left."""
     text = str(reply or "").strip()
     if not text:
         return ""
     m = re.search(r"(?im)^\W*quote\W*:\s*(.+)$", text)
-    if m:
-        quote = re.split(r"\s+[-–—]+\s*grandma", m.group(1), flags=re.I)[0]
-        quote = quote.strip().strip('"“”*_ ').strip()
-        if quote:
-            return trim_sentences(quote)
+    if m and clean_cocoa(m.group(1)):
+        return clean_cocoa(m.group(1))
     # No Quote line: take the first sentences, skipping markdown and labels like "Marshmallows: 4/5"
     plain = re.sub(r"[*_#>`]+", "", text)
     plain = re.sub(r"(?im)^\s*(marshmallows|rating|score)\b.*$", "", plain)
     plain = re.sub(r"(?im)^\s*[A-Za-z ]{2,20}:\s*", "", plain)  # drop "Proud of:" style labels
-    plain = re.sub(r"\s+", " ", plain).strip().strip('"“”')
-    sentences = re.split(r"(?<=[.!?])\s+", plain)
-    return trim_sentences(" ".join(sentences[:2]))
+    plain = re.sub(r"\s+", " ", plain)
+    return clean_cocoa(" ".join(re.split(r"(?<=[.!?])\s+", plain.strip())[:2]))
+
+
+COCOA_SELF_TALK = re.compile(r"(?i)\b(wait|that'?s not right|let me (try|redo|fix)|actually,|hmm+|oops|as an ai)\b")
+
+
+def clean_cocoa(text: str) -> str:
+    text = re.split(r"\s*[-–—]+\s*grandma cocoa\b", text, flags=re.I)[0]  # drop "- Grandma Cocoa, ..." and after
+    text = re.sub(r"[\"“”*_]", "", text)  # stray quote marks / markdown
+    sentences = [x for x in re.split(r"(?<=[.!?])\s+", text.strip()) if x and not COCOA_SELF_TALK.search(x)]
+    text = trim_sentences(" ".join(sentences))
+    return text if len(text) >= 20 else ""
 
 
 def trim_sentences(text: str, limit: int = 220) -> str:
