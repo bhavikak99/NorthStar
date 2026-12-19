@@ -27,6 +27,7 @@ import asyncio
 import os
 import re
 import time
+from urllib.parse import quote as url_quote
 
 from dotenv import load_dotenv
 from uagents import Agent, Context, Protocol
@@ -48,6 +49,7 @@ except ImportError:  # pragma: no cover
 load_dotenv()
 
 DEMO_MODE = os.getenv("DEMO_MODE", "0") == "1"
+MAP_URL = os.getenv("MAP_URL", "https://magnificent-malabi-f6fb7b.netlify.app/")
 AGENT_TIMEOUT = float(os.getenv("AGENT_TIMEOUT", "15"))
 
 LANGUAGES = {
@@ -729,6 +731,9 @@ async def run_pipeline(ctx: Context, text: str, language_override: str = "") -> 
         answer = f"{note}\n\n{answer}"
     answer = await translate(ctx, answer, info.get("language", "en"), trace, used)
     trace.append(f"total {time.monotonic() - t0:.1f}s")
+    place = (res.get("jingle") or {}).get("place") or info.get("place") or ""
+    if res.get("jingle") and place and info["intent"] in ("ask_place", "report_tip", "travel_problem"):
+        answer += f"\n\n🗺 See it on the student map: {MAP_URL}?place={url_quote(place)}"
     return f"{answer}\n\n{credits_line(used)}", trace
 
 
